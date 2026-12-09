@@ -1,0 +1,44 @@
+name: Container startup
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Configure isolated build
+        run: |
+          cat > .env <<'EOF'
+          VITE_RPC_PROXY_TARGET=http://127.0.0.1:9
+          NETWORK=testnet
+          LAUNCH_DATE=2025-07-15T00:00:00Z
+          SITE_DOMAIN=https://example.invalid
+          EOF
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: manifest-dashboard:smoke
+          cache-from: type=gha,scope=container-startup
+          cache-to: type=gha,mode=max,scope=container-startup
+
+      - name: Verify startup and restart without network access
+        run: bash scripts/smoke-test-container.sh manifest-dashboard:smoke

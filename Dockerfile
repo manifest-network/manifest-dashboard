@@ -2,20 +2,18 @@
 
 FROM docker.io/oven/bun:1.2-slim AS base
 
-# Install dependencies only when needed
+# Install build dependencies from the committed lockfile
 FROM base AS deps
 WORKDIR /app
 
-# Install dependencies based on the preferred package manager
-COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* .npmrc* bun.lock* ./
-RUN \
-  if [ -f yarn.lock ]; then yarn --frozen-lockfile; \
-  elif [ -f package-lock.json ]; then npm ci; \
-  elif [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm i --frozen-lockfile; \
-  elif [ -f bun.lockb ] || [ -f bun.lock ]; then bun install --no-save; \
-  else echo "Lockfile not found." && exit 1; \
-  fi
+COPY package.json bun.lock .npmrc ./
+RUN bun install --frozen-lockfile
 
+# Install runtime dependencies separately so build tools stay out of the final image.
+FROM base AS production-deps
+WORKDIR /app
+COPY package.json bun.lock .npmrc ./
+RUN bun install --frozen-lockfile --production --ignore-scripts
 
 # Rebuild the source code only when needed
 FROM base AS builder
@@ -28,13 +26,7 @@ RUN apt update && apt install -y git
 RUN \
     if [ -f .env ]; then echo ".env file found, continuing..."; else echo ".env file not found, exiting..."; exit 1; fi
 
-RUN \
-  if [ -f yarn.lock ]; then yarn run build-release; \
-  elif [ -f package-lock.json ]; then npm run build-release; \
-  elif [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm run build-release; \
-  elif [ -f bun.lockb ] || [ -f bun.lock ]; then bun run build-release; \
-  else echo "Lockfile not found." && exit 1; \
-  fi
+RUN bun run build-release
 
 RUN rm -rf .env
 
@@ -47,9 +39,10 @@ ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 svelte
 
-COPY --from=builder /app/build ./build
-
-RUN chown -R svelte:nodejs /app
+COPY --from=builder --chown=svelte:nodejs /app/build ./build
+COPY --from=builder --chown=svelte:nodejs /app/package.json ./package.json
+COPY --from=production-deps --chown=svelte:nodejs /app/node_modules ./node_modules
+COPY --from=production-deps --chown=svelte:nodejs /app/bun.lock ./bun.lock
 
 USER svelte
 
