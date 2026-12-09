@@ -1,0 +1,9 @@
+# Do not overwrite container-installed dependencies or builds with host artifacts.
+node_modules
+.svelte-kit
+build
+.output
+
+# The build uses .env; other local environment files are not needed.
+.env.*
+!.env.example

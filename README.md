@@ -159,3 +159,18 @@ docker run -p 3000:3000 \
 ```
 
 The container exposes port 3000 by default. Override with `-e PORT=<port>` and update the `-p` mapping accordingly.
+
+The image includes the production dependencies from `bun.lock`, so starting or
+restarting it does not require access to a package registry.
+
+### Verify container startup
+
+After building the image, run:
+
+```bash
+bash scripts/smoke-test-container.sh manifest-dashboard
+```
+
+This checks that the dashboard serves HTML on a fresh start and after a restart,
+with networking disabled and a read-only container filesystem. It does not test
+the metrics API connection. The same check runs in CI for pull requests.
