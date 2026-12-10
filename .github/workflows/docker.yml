@@ -9,9 +9,15 @@ on:
     tags:
       - '*'
 
+env:
+  IMAGE: ghcr.io/manifest-network/manifest-dashboard
+
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         environment: [dev, prod]
@@ -23,11 +29,13 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Log in to Docker Hub
+      # The workflow's own token is enough for GHCR, so there is no registry secret to rotate.
+      - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create .env file
         run: |
@@ -47,7 +55,8 @@ jobs:
         with:
           context: .
           push: true
-          tags: lifted/manifest-dashboard:${{ env.GIT_TAG }}
+          tags: ${{ env.IMAGE }}:${{ env.GIT_TAG }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           no-cache: true
 
       - name: Build and push Docker image
@@ -56,5 +65,6 @@ jobs:
         with:
           context: .
           push: true
-          tags: lifted/manifest-dashboard:${{ matrix.environment }}
+          tags: ${{ env.IMAGE }}:${{ matrix.environment }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           no-cache: true
