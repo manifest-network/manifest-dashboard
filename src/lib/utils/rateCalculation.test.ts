@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { dropNonMonotonicSamples, calculateRates, calculateAllTimeAverageRates, MIN_ELAPSED_MS } from './rateCalculation';
+import {
+  dropNonMonotonicSamples,
+  calculateRates,
+  calculateAllTimeAverageRates,
+  toBucketEndSamples,
+  latestValueAt,
+  MIN_ELAPSED_MS,
+  MS_PER_UNIT,
+  RATE_UNITS_BY_TIMESPAN,
+} from './rateCalculation';
+import { IntervalMap, TIME_SCALE_MS } from './time';
 import type { ChartDataPoint } from '#lib/schemas/charts.ts';
 
 // Build a DESC-sorted (newest first) ChartDataPoint[] from [iso, value] rows.
@@ -117,5 +127,123 @@ describe('calculateAllTimeAverageRates', () => {
 
   it('returns [] for empty input', () => {
     expect(calculateAllTimeAverageRates([], 'per_day', LAUNCH)).toEqual([]);
+  });
+});
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+// What the API returns for a total that rises by 1 every minute, sampled once a minute:
+// one row per bucket, dated at the bucket's START, holding the highest sample in the bucket.
+// Only samples in [fromMs, asOfMs) are read, so the newest bucket is partly filled.
+function apiRows(bucketMs: number, fromMs: number, asOfMs: number): ChartDataPoint[] {
+  const rows = new Map<number, number>();
+  for (let t = Math.ceil(fromMs / MINUTE) * MINUTE; t < asOfMs; t += MINUTE) {
+    rows.set(Math.floor(t / bucketMs) * bucketMs, t / MINUTE);
+  }
+  return [...rows.entries()]
+    .sort(([a], [b]) => b - a)
+    .map(([start, value]) => ({
+      group: 't',
+      key: new Date(start).toISOString(),
+      value: String(value),
+      date: new Date(start),
+    }));
+}
+
+// The exact total at `at` for the same series: the last sample before it.
+function exactValueAt(at: number): ChartDataPoint {
+  const rows = apiRows(HOUR, at - HOUR, at);
+  return latestValueAt(rows, new Date(at))!;
+}
+
+describe('toBucketEndSamples', () => {
+  it('dates completed buckets at their end and the newest bucket at asOf', () => {
+    const asOf = new Date('2026-01-03T16:35:00Z').getTime();
+    const data = pts(
+      ['2026-01-03T12:00:00Z', '30'],
+      ['2026-01-03T06:00:00Z', '20'],
+      ['2026-01-03T00:00:00Z', '10'],
+    );
+    const out = toBucketEndSamples(data, 6 * HOUR, asOf);
+    expect(out.map((p) => p.date.toISOString())).toEqual([
+      '2026-01-03T16:35:00.000Z',
+      '2026-01-03T12:00:00.000Z',
+      '2026-01-03T06:00:00.000Z',
+    ]);
+    expect(out.map((p) => p.key)).toEqual(out.map((p) => p.date.toISOString()));
+    expect(out.map((p) => p.value)).toEqual(['30', '20', '10']);
+  });
+});
+
+describe('latestValueAt', () => {
+  it('returns the highest sample, dated at the requested instant', () => {
+    const at = new Date('2026-01-02T16:35:00Z');
+    const out = latestValueAt(pts(['2026-01-02T16:00:00Z', '25'], ['2026-01-02T15:00:00Z', '21']), at);
+    expect(out).toEqual({ group: 't', key: at.toISOString(), value: '25', date: at });
+  });
+
+  it('returns null without samples', () => {
+    expect(latestValueAt([], new Date())).toBeNull();
+  });
+});
+
+describe('trailing rates from bucketed API data', () => {
+  // 16:35 is part-way through a six-hour bucket and part-way through a twelve-hour one.
+  const asOf = new Date('2026-03-10T16:35:00Z').getTime();
+  const DAY_BURN = 24 * 60; // 1 per minute
+  const WEEK_BURN = 7 * DAY_BURN;
+
+  it('spans exactly one day on every point, newest included (6-hour buckets)', () => {
+    const samples = toBucketEndSamples(apiRows(6 * HOUR, asOf - 30 * 24 * HOUR, asOf), 6 * HOUR, asOf);
+    const anchors = [exactValueAt(asOf - MS_PER_UNIT.per_day)];
+    const out = calculateRates(samples, 'per_day', anchors);
+    expect(out.length).toBeGreaterThan(100);
+    expect(out[0].date.getTime()).toBe(asOf);
+    expect(new Set(out.map((p) => p.value))).toEqual(new Set([String(DAY_BURN)]));
+  });
+
+  it('spans exactly one week on every point, newest included (12-hour buckets)', () => {
+    const samples = toBucketEndSamples(apiRows(12 * HOUR, asOf - 60 * 24 * HOUR, asOf), 12 * HOUR, asOf);
+    const anchors = [exactValueAt(asOf - MS_PER_UNIT.per_week)];
+    const out = calculateRates(samples, 'per_week', anchors);
+    expect(out[0].date.getTime()).toBe(asOf);
+    expect(new Set(out.map((p) => p.value))).toEqual(new Set([String(WEEK_BURN)]));
+  });
+
+  it('makes the newest month exact even though a month is not a whole number of buckets', () => {
+    const samples = toBucketEndSamples(apiRows(12 * HOUR, asOf - 90 * 24 * HOUR, asOf), 12 * HOUR, asOf);
+    const anchors = [exactValueAt(asOf - MS_PER_UNIT.per_month)];
+    const out = calculateRates(samples, 'per_month', anchors);
+    // 30.44 days of one-per-minute burn, to the minute.
+    expect(Number(out[0].value)).toBe(Math.floor(MS_PER_UNIT.per_month / MINUTE));
+  });
+
+  it('plots no point for an anchor and leaves completed points unchanged', () => {
+    const samples = toBucketEndSamples(apiRows(6 * HOUR, asOf - 30 * 24 * HOUR, asOf), 6 * HOUR, asOf);
+    const anchors = [exactValueAt(asOf - MS_PER_UNIT.per_day), exactValueAt(asOf - MS_PER_UNIT.per_week)];
+    const withAnchors = calculateRates(samples, 'per_day', anchors);
+    const without = calculateRates(samples, 'per_day');
+    expect(withAnchors.map((p) => p.date.getTime())).toEqual(without.map((p) => p.date.getTime()));
+    expect(withAnchors.slice(1)).toEqual(without.slice(1));
+  });
+
+  it('falls back to the sample at or before the window start when there is no anchor', () => {
+    const samples = toBucketEndSamples(apiRows(6 * HOUR, asOf - 30 * 24 * HOUR, asOf), 6 * HOUR, asOf);
+    const out = calculateRates(samples, 'per_day');
+    // 16:35 minus a day falls 4h35 into a bucket, so the window reaches back to that bucket's start.
+    expect(Number(out[0].value)).toBe(DAY_BURN + 4 * 60 + 35);
+    expect(new Set(out.slice(1).map((p) => p.value))).toEqual(new Set([String(DAY_BURN)]));
+  });
+});
+
+describe('bucket sizes', () => {
+  it('divide every rate unit offered for the interval, except the 30.44-day month', () => {
+    for (const [span, {units}] of Object.entries(RATE_UNITS_BY_TIMESPAN)) {
+      const bucketMs = TIME_SCALE_MS[IntervalMap[span as TimeSpan]];
+      for (const unit of units.filter((u) => u !== 'per_month')) {
+        expect(MS_PER_UNIT[unit] % bucketMs, `${unit} in the ${span} view`).toBe(0);
+      }
+    }
   });
 });

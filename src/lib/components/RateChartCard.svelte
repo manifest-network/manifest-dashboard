@@ -1,13 +1,12 @@
 <script lang="ts">
-  import type {ChartDataPoint} from "#lib/schemas/charts.ts";
   import {AreaChart, LinearGradient, Area, ChartClipPath, Tooltip} from "layerchart";
   import {formatLargeNumber, formatBaseDenom, formatChartDate} from "#lib/utils/format.ts";
   import {cubicInOut} from "svelte/easing";
   import {page} from "$app/state";
   import {goto} from "$app/navigation";
-  import {calculateRates, calculateAllTimeAverageRates, RATE_UNIT_LABELS, RATE_UNITS_BY_TIMESPAN, isValidRateUnit, isValidTimeSpan} from "#lib/utils/rateCalculation.ts";
+  import {calculateRates, calculateAllTimeAverageRates, RATE_UNIT_LABELS, RATE_UNITS_BY_TIMESPAN, isValidRateUnit, isValidTimeSpan, type RateSource} from "#lib/utils/rateCalculation.ts";
 
-  const {config, data, launchTime}: {config: RateChartConfig; data: ChartDataPoint[]; launchTime?: number} = $props();
+  const {config, source, launchTime}: {config: RateChartConfig; source: RateSource; launchTime?: number} = $props();
 
   function assertNever(x: never): never {
     throw new Error(`Unhandled rateMode: ${x}`);
@@ -45,9 +44,9 @@
     switch (config.rateMode) {
       case 'all_time':
         // launchTime is always provided for all_time charts via the loader; guard defensively.
-        return validLaunchTime === undefined ? [] : calculateAllTimeAverageRates(data, rateUnit, validLaunchTime);
+        return validLaunchTime === undefined ? [] : calculateAllTimeAverageRates(source.samples, rateUnit, validLaunchTime);
       case 'trailing':
-        return calculateRates(data, rateUnit);
+        return calculateRates(source.samples, rateUnit, source.anchors);
       default:
         return assertNever(config.rateMode);
     }

@@ -1,11 +1,27 @@
+// Bucket size requested from the API for each visible interval. A day and a week must be a
+// whole number of buckets, so a trailing day or week on the burn-rate charts spans exactly
+// that long (see toBucketEndSamples in rateCalculation.ts). That is why a month uses 6 hours.
 export const IntervalMap: Record<TimeSpan, TimeScale> = {
   "1 hour": "1 minute",
   "1 day": "1 minute",
   "1 week": "1 hour",
-  "1 month": "5 hours",
-  "3 months": "5 hours",
+  "1 month": "6 hours",
+  "3 months": "6 hours",
   "1 year": "12 hours",
 }
+
+export const TIME_SCALE_MS: Record<TimeScale, number> = {
+  "10 seconds": 10 * 1000,
+  "1 minute": 60 * 1000,
+  "1 hour": 60 * 60 * 1000,
+  "6 hours": 6 * 60 * 60 * 1000,
+  "12 hours": 12 * 60 * 60 * 1000,
+  "1 day": 24 * 60 * 60 * 1000,
+  "1 week": 7 * 24 * 60 * 60 * 1000,
+  "1 month": 30 * 24 * 60 * 60 * 1000,
+  "3 months": 90 * 24 * 60 * 60 * 1000,
+  "1 year": 365 * 24 * 60 * 60 * 1000,
+};
 
 export const ALLOWED_INTERVALS: TimeSpan[] = [
   "1 hour",
@@ -20,8 +36,8 @@ export function isValidTimeInterval(interval: string | null): interval is TimeSp
   return !!interval && ALLOWED_INTERVALS.includes(interval as TimeSpan);
 }
 
-export function getIntervalStartDate(interval: string): Date {
-  const now = new Date();
+export function getIntervalStartDate(interval: string, asOf: Date = new Date()): Date {
+  const now = new Date(asOf);
   switch (interval) {
     case '1 minute':
       now.setMinutes(now.getMinutes() - 1);

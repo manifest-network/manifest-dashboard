@@ -58,6 +58,57 @@ export function isValidTimeSpan(span: string | null): span is TimeSpan {
 }
 
 /**
+ * The cumulative total behind a burn-rate chart.
+ * - `samples`: the bucketed total, newest first, each dated at the end of its bucket
+ *   (see toBucketEndSamples).
+ * - `anchors`: the total at exact instants that fall between samples. calculateRates reads
+ *   them as window starts and plots no point for them.
+ */
+export interface RateSource {
+  samples: ChartDataPoint[];
+  anchors: ChartDataPoint[];
+}
+
+export function isRateSource(data: ChartDataPoint[] | RateSource): data is RateSource {
+  return !Array.isArray(data);
+}
+
+/**
+ * Re-dates bucketed samples of a rising total from the start of their bucket to its end.
+ *
+ * The API dates each row at the start of its bucket and returns the highest value in the
+ * bucket. For a total that only rises, that is the value at the END of the bucket, or at
+ * `asOfMs` (the end of the requested range) for the newest bucket, which is still filling.
+ * With each sample dated where its value belongs, a trailing window spans exactly the
+ * selected period whenever that period is a whole number of buckets.
+ */
+export function toBucketEndSamples(
+  data: ChartDataPoint[],
+  bucketMs: number,
+  asOfMs: number
+): ChartDataPoint[] {
+  return data.map((point) => {
+    const date = new Date(Math.min(point.date.getTime() + bucketMs, asOfMs));
+    return {...point, key: date.toISOString(), date};
+  });
+}
+
+/**
+ * The value a rising total had at `at`, given the samples from just before it: their highest
+ * value, dated `at`. Returns null when there are no samples to read it from.
+ */
+export function latestValueAt(samples: ChartDataPoint[], at: Date): ChartDataPoint | null {
+  if (samples.length === 0) {
+    return null;
+  }
+  const value = BigNumber.max(...samples.map((s) => s.value));
+  if (!value.isFinite()) {
+    return null;
+  }
+  return {group: samples[0].group, key: at.toISOString(), value: value.toFixed(), date: at};
+}
+
+/**
  * Drop bad/missing samples from a monotonically non-decreasing cumulative counter.
  * Input/output are sorted DESC by date (newest first). Walking oldest->newest,
  * any point that falls below the running maximum (a decrease, including a drop to 0
@@ -97,15 +148,27 @@ export function dropNonMonotonicSamples(data: ChartDataPoint[]): ChartDataPoint[
  * as i advances to older dates, the required j (window start) can only move
  * forward, never backward.
  *
+ * The window start is the first known value at or before `t - window`. When no sample sits
+ * exactly there, the window is longer than the unit by up to one sample spacing. `anchors`
+ * close that gap where it matters most: the newest sample is dated "now", so its window
+ * start never falls on a sample, and an anchor at exactly `now - window` makes it exact.
+ *
  * @param data - Cumulative ChartDataPoint[] sorted by date DESC
  * @param rateUnit - The target rate unit (determines window size)
+ * @param anchors - Extra known cumulative values, used as window starts only (no rate point
+ *   is returned for them)
  * @returns ChartDataPoint[] with burn rate per time unit
  */
 export function calculateRates(
   data: ChartDataPoint[],
-  rateUnit: RateUnit
+  rateUnit: RateUnit,
+  anchors: ChartDataPoint[] = []
 ): ChartDataPoint[] {
-  const clean = dropNonMonotonicSamples(data);
+  const anchorSet = new Set(anchors);
+  const known = anchors.length === 0
+    ? data
+    : [...data, ...anchors].sort((a, b) => b.date.getTime() - a.date.getTime());
+  const clean = dropNonMonotonicSamples(known);
   if (clean.length < 2) {
     return [];
   }
@@ -117,6 +180,9 @@ export function calculateRates(
 
   for (let i = 0; i < clean.length; i++) {
     const current = clean[i];
+    if (anchorSet.has(current)) {
+      continue;
+    }
     const windowStartTime = current.date.getTime() - windowMs;
     // Ensure j stays ahead of i (window start must precede the current point)
     j = Math.max(j, i + 1);

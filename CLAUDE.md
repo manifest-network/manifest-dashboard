@@ -172,9 +172,10 @@ The `loadStaticMetric()` loader generates time-series data points at the same in
 - Each interval maps to a data aggregation scale via `IntervalMap`:
   - `1 hour` / `1 day` → `1 minute` buckets
   - `1 week` → `1 hour` buckets
-  - `1 month` / `3 months` → `5 hours` buckets
+  - `1 month` / `3 months` → `6 hours` buckets
   - `1 year` → `12 hours` buckets
 - `extractAndPrepareTimeParams()` converts intervals to API parameters (`p_interval`, `p_from`, `p_to`)
+- A day and a week must be a whole number of buckets in every interval that offers them as a burn-rate unit. The trailing burn-rate charts rely on it; a unit test in `rateCalculation.test.ts` enforces it
 
 ## Building & Deployment
 

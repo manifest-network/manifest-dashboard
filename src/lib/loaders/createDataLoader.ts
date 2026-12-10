@@ -8,9 +8,10 @@ export function createDataLoader(
   id: string,
   basePath: string,
   baseParams: URLSearchParams,
+  asOf?: Date,
 ) {
   return async ({fetch, url}: RequestEvent) => {
-    const timeParams = extractAndPrepareTimeParams(url);
+    const timeParams = extractAndPrepareTimeParams(url, asOf);
     if (!timeParams) error(500, `Invalid API parameters`);
 
     const params = new URLSearchParams(baseParams);

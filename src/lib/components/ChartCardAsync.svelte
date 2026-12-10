@@ -2,6 +2,7 @@
   import type {ChartDataPoint} from "#lib/schemas/charts.ts";
   import type {Snippet} from "svelte";
   import {useStreamingData} from "#lib/utils/useStreamingData.svelte.ts";
+  import {isRateSource, type RateSource} from "#lib/utils/rateCalculation.ts";
   import ChartCard from "./ChartCard.svelte";
   import RateChartCard from "./RateChartCard.svelte";
   import ErrorCard from "./ErrorCard.svelte";
@@ -18,12 +19,13 @@
     children,
   }: {
     config: TConfig;
-    promise: Promise<ChartResult<ChartDataPoint[]>>;
+    // A rate chart config takes a RateSource; every other config takes the plotted points.
+    promise: Promise<ChartResult<ChartDataPoint[] | RateSource>>;
     launchTime?: number;
     children?: Snippet<[{config: TConfig; data: ChartDataPoint[]}]>;
   } = $props();
 
-  const state = useStreamingData<ChartDataPoint[]>(() => promise);
+  const state = useStreamingData<ChartDataPoint[] | RateSource>(() => promise);
 </script>
 
 {#if state.isInitialLoad}
@@ -43,10 +45,12 @@
         class="absolute top-2 right-2 w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin z-10"
       ></div>
     {/if}
-    {#if children}
+    {#if isRateSource(state.data)}
+      {#if isRateChartConfig(config)}
+        <RateChartCard config={config} source={state.data} {launchTime} />
+      {/if}
+    {:else if children}
       {@render children({config, data: state.data})}
-    {:else if isRateChartConfig(config)}
-      <RateChartCard config={config} data={state.data} {launchTime} />
     {:else}
       <ChartCard config={config} data={state.data} />
     {/if}
