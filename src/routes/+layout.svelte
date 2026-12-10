@@ -30,8 +30,10 @@
     </div>
   {/if}
 
-  <div class="flex flex-col h-screen overflow-hidden">
-    <AppBar>
+  <!-- The document itself scrolls (no inner scroll container), so SvelteKit resets the
+       scroll position on navigation and restores it on back/forward. -->
+  <div class="flex flex-col min-h-screen">
+    <AppBar class="sticky top-0 z-20">
       <AppBar.Toolbar class="grid-cols-[auto_auto_auto]">
        <AppBar.Lead>
           <div class="relative">
@@ -47,8 +49,6 @@
       </AppBar.Toolbar>
     </AppBar>
 
-    <div class="overflow-y-auto">
-      {@render children?.()}
-    </div>
+    {@render children?.()}
   </div>
 {/if}
