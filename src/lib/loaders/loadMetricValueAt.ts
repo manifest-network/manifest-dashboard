@@ -1,7 +1,7 @@
 import type {RequestEvent} from "@sveltejs/kit";
 import {AGG_METRIC_PATH, aggregateMetricParams} from "./loadAggregateMetric";
 import {type ChartDataPoint, ChartDataPointArraySchema} from "#lib/schemas/charts.ts";
-import {latestValueAt} from "#lib/utils/rateCalculation.ts";
+import {latestSampleWithValue, latestValueAt} from "#lib/utils/rateCalculation.ts";
 
 // How far before the instant to look for a sample. Samples arrive about once a minute, so an
 // hour tolerates a gap in collection while keeping the request small.
@@ -15,17 +15,13 @@ async function loadRows(
   type: ChartType,
   interval: TimeScale,
   from: Date,
-  to: Date,
-  limit?: number
+  to: Date
 ): Promise<ChartDataPoint[] | null> {
   const params = aggregateMetricParams(id, type);
   params.set("order", "timestamp.desc");
   params.set("p_interval", interval);
   params.set("p_from", from.toISOString());
   params.set("p_to", to.toISOString());
-  if (limit !== undefined) {
-    params.set("limit", String(limit));
-  }
   try {
     const res = await fetch(`${AGG_METRIC_PATH}?${params.toString()}`);
     if (!res.ok) throw new Error(`API request failed: ${res.status}`);
@@ -52,12 +48,13 @@ export function loadMetricValueAt(id: string, type: ChartType, at: Date) {
 }
 
 /**
- * Loads when the last sample in [from, to) was taken, as the start of the minute holding it.
- * Resolves to null when the range holds no sample or the request fails.
+ * Loads when the bucket [from, to) last observed `total`, the value the bucket reports, as
+ * the start of the minute holding that sample (see latestSampleWithValue). Resolves to null
+ * when no sample holds the total or the request fails.
  */
-export function loadLatestSampleTime(id: string, type: ChartType, from: Date, to: Date) {
+export function loadLatestSampleTime(id: string, type: ChartType, from: Date, to: Date, total: string) {
   return async (event: RequestEvent): Promise<Date | null> => {
-    const rows = await loadRows(event, id, type, "1 minute", from, to, 1);
-    return rows?.[0]?.date ?? null;
+    const rows = await loadRows(event, id, type, "1 minute", from, to);
+    return rows === null ? null : latestSampleWithValue(rows, total);
   };
 }

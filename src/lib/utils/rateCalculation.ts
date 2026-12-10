@@ -95,8 +95,9 @@ export const SAMPLE_RESOLUTION_MS = 60 * 1000;
  * early in the bucket, dating the row at the end of the requested range would present an old
  * total as current, and a trailing window would silently slide past burns it should count.
  *
- * `latestSampleMs` is the start of the minute holding the bucket's last sample, or null when
- * that could not be looked up; the bucket is then assumed to be observed to its end.
+ * `latestSampleMs` is the start of the minute that last observed the bucket's total (see
+ * latestSampleWithValue), or null when that is unknown; the bucket is then assumed to be
+ * observed to its end. A one-minute bucket needs no lookup: it is its own last minute.
  */
 export function observedUntil(
   newestBucketStartMs: number,
@@ -147,10 +148,23 @@ export function latestValueAt(samples: ChartDataPoint[], at: Date): ChartDataPoi
 }
 
 /**
+ * When a bucket's total was last observed: the date of the newest of its one-minute `rows`
+ * (newest first) that holds `total`, the value the bucket itself reports.
+ *
+ * Not simply the newest row. An exporter that keeps writing zeros through an outage produces
+ * recent rows that never saw the total; the bucket still reports it, because it keeps its
+ * highest value. Returns null when no row holds the total.
+ */
+export function latestSampleWithValue(rows: ChartDataPoint[], total: string): Date | null {
+  const wanted = new BigNumber(total);
+  return rows.find((row) => wanted.isEqualTo(row.value))?.date ?? null;
+}
+
+/**
  * Builds a rate chart's source from its cumulative metric as loaded for a chart.
  *
  * `bucketMs` is the bucket size the metric was requested with and `observedUntilMs` how far
- * its newest bucket was observed. A failed metric passes its error through. Without a bucket
+ * its newest usable bucket was observed. A failed metric passes its error through. Without a bucket
  * size (the interval was invalid, so the metric failed too) the samples are left as they are.
  */
 export function toRateSource(
@@ -162,9 +176,11 @@ export function toRateSource(
   if (metric.data === null) {
     return {data: null, error: metric.error};
   }
+  // Unusable rows go first, so the newest sample is the newest usable one and
+  // `observedUntilMs`, which describes that sample's bucket, lands on it.
   const samples = bucketMs === null
     ? metric.data
-    : toBucketEndSamples(metric.data, bucketMs, observedUntilMs);
+    : toBucketEndSamples(dropNonMonotonicSamples(metric.data), bucketMs, observedUntilMs);
   return {data: {samples, anchors}, error: null};
 }
 
@@ -242,6 +258,10 @@ export function dropNonMonotonicSamples(data: ChartDataPoint[]): ChartDataPoint[
  * or before", an anchor far behind a window would turn a point with no start sample into a
  * rate over a much longer period.
  *
+ * An anchor is a separate reading and can be bad in the same way a sample can (an exporter
+ * writing zeros through an outage). It must lie between the usable samples on either side of
+ * it, or it is ignored and the sample at or before the window start is used instead.
+ *
  * @param data - Cumulative ChartDataPoint[] sorted by date DESC
  * @param rateUnit - The target rate unit (determines window size)
  * @param anchors - Cumulative values at exact window starts
@@ -261,19 +281,21 @@ export function calculateRates(
   for (let i = 0; i < clean.length; i++) {
     const current = clean[i];
     const startMs = windowStartMs(current.date.getTime(), rateUnit);
-    let start = anchorByTime.get(startMs);
+    // Ensure j stays ahead of i (window start must precede the current point)
+    j = Math.max(j, i + 1);
+    // Advance j to the first sample at or before the window start
+    while (j < clean.length && clean[j].date.getTime() > startMs) {
+      j++;
+    }
+    // The usable samples on either side of the window start. `after` always exists (it is
+    // `current` when nothing lies in between); `atOrBefore` is missing at the start of the data.
+    const atOrBefore: ChartDataPoint | undefined = clean[j];
+    const after = clean[j - 1];
+    const anchor = anchorByTime.get(startMs);
+    const start = anchor !== undefined && liesBetween(anchor, atOrBefore, after) ? anchor : atOrBefore;
     if (start === undefined) {
-      // Ensure j stays ahead of i (window start must precede the current point)
-      j = Math.max(j, i + 1);
-      // Advance j to the first sample at or before the window start
-      while (j < clean.length && clean[j].date.getTime() > startMs) {
-        j++;
-      }
-      if (j >= clean.length) {
-        // No sample at/before the window start — skip
-        continue;
-      }
-      start = clean[j];
+      // No value at/before the window start — skip
+      continue;
     }
     const valueDiff = new BigNumber(current.value).minus(start.value);
     // Defensive clamp; negatives are unreachable after dropNonMonotonicSamples
@@ -287,6 +309,18 @@ export function calculateRates(
   }
 
   return rates;
+}
+
+// Whether a rising total's reading is consistent with the usable samples around it.
+function liesBetween(
+  reading: ChartDataPoint,
+  atOrBefore: ChartDataPoint | undefined,
+  after: ChartDataPoint
+): boolean {
+  const value = new BigNumber(reading.value);
+  return value.isFinite()
+    && value.isLessThanOrEqualTo(after.value)
+    && (atOrBefore === undefined || value.isGreaterThanOrEqualTo(atOrBefore.value));
 }
 
 /**

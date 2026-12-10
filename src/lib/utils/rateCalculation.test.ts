@@ -8,6 +8,7 @@ import {
   newestWindowStarts,
   observedUntil,
   latestValueAt,
+  latestSampleWithValue,
   MIN_ELAPSED_MS,
   MS_PER_UNIT,
   RATE_UNITS_BY_TIMESPAN,
@@ -374,6 +375,88 @@ describe('collection stops early in the newest bucket', () => {
   });
 });
 
+describe('an anchor that contradicts the samples around it', () => {
+  // One-month view. The total is 1,000 on both sides of the daily window start and 1,010 now.
+  const samples = pts(
+    ['2026-03-10T16:35:00Z', '1010'],
+    ['2026-03-10T12:00:00Z', '1000'],
+    ['2026-03-09T18:00:00Z', '1000'],
+    ['2026-03-09T12:00:00Z', '1000'],
+  );
+  const at = '2026-03-09T16:35:00Z';
+
+  it('is ignored when it reads zero during an outage, instead of plotting the lifetime total', () => {
+    expect(calculateRates(samples, 'per_day', pts([at, '0']))[0].value).toBe('10');
+  });
+
+  it('is ignored when it reads above the next sample', () => {
+    expect(calculateRates(samples, 'per_day', pts([at, '1005']))[0].value).toBe('10');
+  });
+
+  it('is used when it lies between them', () => {
+    const rising = pts(['2026-03-10T16:35:00Z', '1010'], ['2026-03-09T18:00:00Z', '1004'], ['2026-03-09T12:00:00Z', '1000']);
+    expect(calculateRates(rising, 'per_day', pts([at, '1003']))[0].value).toBe('7');
+  });
+
+  it('is used when it is a genuine zero before the first burn', () => {
+    const young = pts(['2026-03-10T16:35:00Z', '10'], ['2026-03-09T18:00:00Z', '0'], ['2026-03-09T12:00:00Z', '0']);
+    expect(calculateRates(young, 'per_day', pts([at, '0']))[0].value).toBe('10');
+  });
+});
+
+describe('latestSampleWithValue', () => {
+  it('finds the newest minute that holds the bucket total, skipping later zeros', () => {
+    const rows = pts(
+      ['2026-03-10T16:59:00Z', '0'],
+      ['2026-03-10T16:58:00Z', '0'],
+      ['2026-03-10T12:05:00Z', '80'],
+      ['2026-03-10T12:04:00Z', '80'],
+    );
+    expect(latestSampleWithValue(rows, '80')?.toISOString()).toBe('2026-03-10T12:05:00.000Z');
+  });
+
+  it('compares numerically', () => {
+    expect(latestSampleWithValue(pts(['2026-03-10T12:05:00Z', '80.0']), '80')).not.toBeNull();
+  });
+
+  it('returns null when no minute holds the total', () => {
+    expect(latestSampleWithValue(pts(['2026-03-10T12:05:00Z', '0']), '80')).toBeNull();
+    expect(latestSampleWithValue([], '80')).toBeNull();
+  });
+});
+
+describe('the exporter writes zeros through an outage', () => {
+  // Same burn as above: 80 at 14:00 yesterday, last valid sample at 12:05 today, refresh at
+  // 17:00. This time zeros keep arriving until 16:59. The six-hour bucket still reports 80.
+  const asOf = new Date('2026-03-10T17:00:00Z').getTime();
+  const rows = pts(
+    ['2026-03-10T12:00:00Z', '80'],
+    ['2026-03-10T06:00:00Z', '80'],
+    ['2026-03-10T00:00:00Z', '80'],
+    ['2026-03-09T18:00:00Z', '80'],
+    ['2026-03-09T12:00:00Z', '80'],
+    ['2026-03-09T06:00:00Z', '0'],
+  );
+  const minuteRows = pts(['2026-03-10T16:59:00Z', '0'], ['2026-03-10T12:06:00Z', '0'], ['2026-03-10T12:05:00Z', '80']);
+
+  it('dates the newest point at the last sample that saw the total', () => {
+    const lastSeen = latestSampleWithValue(minuteRows, rows[0].value)!;
+    const until = observedUntil(rows[0].date.getTime(), 6 * HOUR, asOf, lastSeen.getTime());
+    const {samples} = toRateSource({ data: rows, error: null }, [], 6 * HOUR, until).data!;
+    const [start] = newestWindowStarts(samples, ['per_day']);
+    const out = calculateRates(samples, 'per_day', pts([start.toISOString(), '0']));
+    expect([out[0].date.toISOString(), out[0].value]).toEqual(['2026-03-10T12:06:00.000Z', '80']);
+  });
+
+  it('falls back to the previous bucket when the newest one holds only zeros', () => {
+    const zeroNewest = pts(['2026-03-10T12:00:00Z', '0'], ...rows.slice(1).map((r) => [r.key, r.value] as [string, string]));
+    // The newest usable bucket (06:00 to 12:00) was observed to its end.
+    const until = observedUntil(new Date('2026-03-10T06:00:00Z').getTime(), 6 * HOUR, asOf, null);
+    const {samples} = toRateSource({ data: zeroNewest, error: null }, [], 6 * HOUR, until).data!;
+    expect([samples[0].date.toISOString(), samples[0].value]).toEqual(['2026-03-10T12:00:00.000Z', '80']);
+  });
+});
+
 describe('toRateSource', () => {
   const asOf = new Date('2026-01-03T16:35:00Z').getTime();
   const metric = { data: pts(['2026-01-03T12:00:00Z', '30'], ['2026-01-03T06:00:00Z', '20']), error: null };
@@ -391,6 +474,14 @@ describe('toRateSource', () => {
 
   it('passes a failed metric through', () => {
     expect(toRateSource({ data: null, error: 'boom' }, [], 6 * HOUR, asOf)).toEqual({ data: null, error: 'boom' });
+  });
+
+  it('drops unusable rows before dating, so the newest sample is the newest usable one', () => {
+    const withDropout = { data: pts(['2026-01-03T12:00:00Z', '0'], ['2026-01-03T06:00:00Z', '20']), error: null };
+    const out = toRateSource(withDropout, [], 6 * HOUR, new Date('2026-01-03T12:00:00Z').getTime());
+    expect(out.data!.samples.map((p) => [p.date.toISOString(), p.value])).toEqual([
+      ['2026-01-03T12:00:00.000Z', '20'],
+    ]);
   });
 
   it('leaves the samples as they are without a bucket size', () => {
