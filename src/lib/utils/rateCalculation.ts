@@ -259,8 +259,9 @@ export function dropNonMonotonicSamples(data: ChartDataPoint[]): ChartDataPoint[
  * rate over a much longer period.
  *
  * An anchor is a separate reading and can be bad in the same way a sample can (an exporter
- * writing zeros through an outage). It must lie between the usable samples on either side of
- * it, or it is ignored and the sample at or before the window start is used instead.
+ * writing zeros through an outage). Anchors that contradict the rest of what is known are
+ * ignored, and the sample at or before the window start is used instead (see
+ * consistentAnchors).
  *
  * @param data - Cumulative ChartDataPoint[] sorted by date DESC
  * @param rateUnit - The target rate unit (determines window size)
@@ -273,7 +274,7 @@ export function calculateRates(
   anchors: ChartDataPoint[] = []
 ): ChartDataPoint[] {
   const clean = dropNonMonotonicSamples(data);
-  const anchorByTime = new Map(anchors.map((anchor) => [anchor.date.getTime(), anchor]));
+  const anchorByTime = consistentAnchors(clean, anchors);
   const rates: ChartDataPoint[] = [];
   // Two-pointer: j tracks the window-start position and only advances forward
   let j = 0;
@@ -281,21 +282,19 @@ export function calculateRates(
   for (let i = 0; i < clean.length; i++) {
     const current = clean[i];
     const startMs = windowStartMs(current.date.getTime(), rateUnit);
-    // Ensure j stays ahead of i (window start must precede the current point)
-    j = Math.max(j, i + 1);
-    // Advance j to the first sample at or before the window start
-    while (j < clean.length && clean[j].date.getTime() > startMs) {
-      j++;
-    }
-    // The usable samples on either side of the window start. `after` always exists (it is
-    // `current` when nothing lies in between); `atOrBefore` is missing at the start of the data.
-    const atOrBefore: ChartDataPoint | undefined = clean[j];
-    const after = clean[j - 1];
-    const anchor = anchorByTime.get(startMs);
-    const start = anchor !== undefined && liesBetween(anchor, atOrBefore, after) ? anchor : atOrBefore;
+    let start = anchorByTime.get(startMs);
     if (start === undefined) {
-      // No value at/before the window start — skip
-      continue;
+      // Ensure j stays ahead of i (window start must precede the current point)
+      j = Math.max(j, i + 1);
+      // Advance j to the first sample at or before the window start
+      while (j < clean.length && clean[j].date.getTime() > startMs) {
+        j++;
+      }
+      if (j >= clean.length) {
+        // No value at/before the window start — skip
+        continue;
+      }
+      start = clean[j];
     }
     const valueDiff = new BigNumber(current.value).minus(start.value);
     // Defensive clamp; negatives are unreachable after dropNonMonotonicSamples
@@ -311,16 +310,47 @@ export function calculateRates(
   return rates;
 }
 
-// Whether a rising total's reading is consistent with the usable samples around it.
-function liesBetween(
-  reading: ChartDataPoint,
-  atOrBefore: ChartDataPoint | undefined,
-  after: ChartDataPoint
-): boolean {
-  const value = new BigNumber(reading.value);
-  return value.isFinite()
-    && value.isLessThanOrEqualTo(after.value)
-    && (atOrBefore === undefined || value.isGreaterThanOrEqualTo(atOrBefore.value));
+/**
+ * The anchors that fit a total that only rises, keyed by their time.
+ *
+ * Walking oldest to newest, an anchor is kept when it is not below anything known before
+ * it (the usable samples and the anchors already kept) and not above the next usable sample
+ * after it. This is dropNonMonotonicSamples' rule, extended to anchors, with one difference:
+ * a sample is never dropped because of an anchor.
+ *
+ * Anchors check each other because the samples alone may say nothing. After a long outage
+ * the visible history can start after every anchor, and then only an earlier anchor shows
+ * that a later one, read from outage zeros, is too low.
+ *
+ * `clean` is sorted DESC and already monotonic.
+ */
+function consistentAnchors(
+  clean: ChartDataPoint[],
+  anchors: ChartDataPoint[]
+): Map<number, ChartDataPoint> {
+  const kept = new Map<number, ChartDataPoint>();
+  const oldestFirst = [...anchors].sort((a, b) => a.date.getTime() - b.date.getTime());
+  let floor: BigNumber | null = null;
+  // The oldest sample not yet passed; samples are passed as the anchors move forward in time.
+  let k = clean.length - 1;
+
+  for (const anchor of oldestFirst) {
+    const at = anchor.date.getTime();
+    while (k >= 0 && clean[k].date.getTime() <= at) {
+      floor = floor === null ? new BigNumber(clean[k].value) : BigNumber.max(floor, clean[k].value);
+      k--;
+    }
+    const value = new BigNumber(anchor.value);
+    const aboveNext = k >= 0 && value.isGreaterThan(clean[k].value);
+    const belowFloor = floor !== null && value.isLessThan(floor);
+    if (!value.isFinite() || aboveNext || belowFloor) {
+      continue;
+    }
+    kept.set(at, anchor);
+    floor = value;
+  }
+
+  return kept;
 }
 
 /**

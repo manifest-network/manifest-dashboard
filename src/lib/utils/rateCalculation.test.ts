@@ -404,6 +404,40 @@ describe('an anchor that contradicts the samples around it', () => {
   });
 });
 
+describe('anchors check each other', () => {
+  // One-week view after a long outage: a single usable sample, so no sample can vouch for
+  // either anchor. The daily anchor read 1,000; the hourly one, a day later, read outage zeros.
+  const samples = pts(['2026-04-03T17:06:00Z', '1010']);
+  const daily = pts(['2026-04-02T17:06:00Z', '1000']);
+  const hourlyZero = pts(['2026-04-03T16:06:00Z', '0']);
+  const anchors = [...hourlyZero, ...daily];
+
+  it('rejects a later anchor that is below an earlier one', () => {
+    // The total had reached 1,000 a day earlier, so it was not 0 an hour ago. The hourly
+    // point has no usable start value and is omitted, rather than reading 1,010.
+    expect(calculateRates(samples, 'per_hour', anchors)).toEqual([]);
+    expect(calculateRates(samples, 'per_day', anchors).map((p) => p.value)).toEqual(['10']);
+  });
+
+  it('still keeps each anchor to its own window', () => {
+    const hourly = pts(['2026-04-03T16:06:00Z', '1007']);
+    const both = [...hourly, ...daily];
+    expect(calculateRates(samples, 'per_hour', both).map((p) => p.value)).toEqual(['3']);
+    expect(calculateRates(samples, 'per_day', both).map((p) => p.value)).toEqual(['10']);
+  });
+
+  it('does not let an anchor discard a sample', () => {
+    // The anchor at the newest point's hourly window start reads above the next sample
+    // after it. The anchor is the one that goes; both samples stay.
+    const history = pts(['2026-04-03T17:06:00Z', '1010'], ['2026-04-03T16:30:00Z', '1002']);
+    const tooHigh = pts(['2026-04-03T16:06:00Z', '1005']);
+    expect(calculateRates(history, 'per_hour', tooHigh)).toEqual([]);
+    // With an anchor that fits, the same point is plotted from it.
+    const fits = pts(['2026-04-03T16:06:00Z', '1001']);
+    expect(calculateRates(history, 'per_hour', fits).map((p) => p.value)).toEqual(['9']);
+  });
+});
+
 describe('latestSampleWithValue', () => {
   it('finds the newest minute that holds the bucket total, skipping later zeros', () => {
     const rows = pts(
