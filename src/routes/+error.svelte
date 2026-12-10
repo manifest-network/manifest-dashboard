@@ -9,7 +9,7 @@
   </p>
   <a
     href="/"
-    class="mt-8 btn preset-filled-primary-500"
+    class="mt-8 btn px-4 py-1 leading-[1.6] preset-filled-primary-500"
   >
     Return to Dashboard
   </a>

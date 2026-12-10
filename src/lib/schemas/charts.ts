@@ -1,6 +1,6 @@
 import {z} from "zod/v4";
-import {makePreprocessedMetricRecordSchema, type MetricRecord} from "$lib/schemas/metricRecord";
-import {bigNumberLike} from "$lib/schemas/common";
+import {makePreprocessedMetricRecordSchema, type MetricRecord} from "#lib/schemas/metricRecord.ts";
+import {bigNumberLike} from "#lib/schemas/common.ts";
 import {memoize} from "lodash-es";
 
 // A single data point for internal charts, representing a metric at a specific time

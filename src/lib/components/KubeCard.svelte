@@ -1,13 +1,13 @@
 <script lang="ts">
-  import {formatNumber, formatBinaryUnit} from "$lib/utils/format";
-  import Card from "$lib/components/Card.svelte";
-  import Metric from "$lib/components/Metric.svelte";
+  import {formatNumber, formatBinaryUnit} from "#lib/utils/format.ts";
+  import Card from "#lib/components/Card.svelte";
+  import Metric from "#lib/components/Metric.svelte";
 
-  const {totalPods, totalNodes, totalMemory} = $props<{
+  const {totalPods, totalNodes, totalMemory}: {
     totalPods: string,
     totalNodes: string,
     totalMemory: string
-  }>();
+  } = $props();
 </script>
 
 <Card title="Kubernetes" href="/kube-details?interval=1 year">

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type {PageProps} from "./$types";
-  import {useAutoRefresh} from "$lib/utils/useAutoRefresh.svelte";
-  import ChartCardAsync from "$lib/components/ChartCardAsync.svelte";
+  import {useAutoRefresh} from "#lib/utils/useAutoRefresh.svelte.ts";
+  import ChartCardAsync from "#lib/components/ChartCardAsync.svelte";
   import {configs, rateConfigs} from "./config";
 
   let {data}: PageProps = $props();

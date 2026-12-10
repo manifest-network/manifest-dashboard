@@ -1,7 +1,7 @@
 import type {PageServerLoad} from "./$types";
 import {configs} from "./config";
-import {buildStreamingTasks} from "$lib/loaders/createStreamingLoader";
-import {loadAggregateMetric} from "$lib/loaders/loadAggregateMetric";
+import {buildStreamingTasks} from "#lib/loaders/createStreamingLoader.ts";
+import {loadAggregateMetric} from "#lib/loaders/loadAggregateMetric.ts";
 
 export const load: PageServerLoad = async (event) => {
   event.depends('data:kube-details');

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { ChartDataPoint } from "$lib/schemas/charts";
+  import type { ChartDataPoint } from "#lib/schemas/charts.ts";
   import { AreaChart, LinearGradient, Area, ChartClipPath, Tooltip } from "layerchart";
-  import { formatLargeNumber, formatChartDate } from "$lib/utils/format";
+  import { formatLargeNumber, formatChartDate } from "#lib/utils/format.ts";
   import {cubicInOut} from "svelte/easing";
 
   const { config, data }: { config: ChartConfig; data: ChartDataPoint[] } = $props();
@@ -11,6 +11,10 @@
       ? config.title(data?.[0])
       : `${config.title}: ${data?.[0]?.value ?? "N/A"}`
   );
+
+  // LayerChart widens an all-zero (or empty) value domain to [0, 1]. A single tick avoids
+  // a column of axis labels that all format to the same "0".
+  const yTicks = $derived((data ?? []).every((d) => Number(d.value) === 0) ? [0] : undefined);
 </script>
 
 <section>
@@ -31,6 +35,7 @@
         yAxis: {
           label: config.yAxisTitle,
           format: (v) => config.yAxisFormatter ? config.yAxisFormatter(String(v)) : formatLargeNumber(String(v), 0),
+          ticks: yTicks,
         },
         highlight: { points: { r: 3, class: "stroke-2 stroke-surface-100" } }
       }}

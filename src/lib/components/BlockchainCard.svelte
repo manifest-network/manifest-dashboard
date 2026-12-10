@@ -1,15 +1,15 @@
 <script lang="ts">
-  import {formatNumber} from "$lib/utils/format";
-  import Card from "$lib/components/Card.svelte";
-  import Metric from "$lib/components/Metric.svelte";
+  import {formatNumber} from "#lib/utils/format.ts";
+  import Card from "#lib/components/Card.svelte";
+  import Metric from "#lib/components/Metric.svelte";
 
-  const {totalUniqueUser, totalDao, totalTxCount, tokenCount, blockchainHeight} = $props<{
+  const {totalUniqueUser, totalDao, totalTxCount, tokenCount, blockchainHeight}: {
     totalUniqueUser: string,
     totalDao: string,
     totalTxCount: string,
     tokenCount: string
     blockchainHeight: string
-  }>();
+  } = $props();
 </script>
 
 <Card title="Blockchain" href="/blockchain-details?interval=1 year">

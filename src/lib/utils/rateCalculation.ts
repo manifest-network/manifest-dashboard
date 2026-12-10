@@ -1,5 +1,5 @@
-import {BigNumber} from "bignumber.js";
-import type {ChartDataPoint} from "$lib/schemas/charts";
+import {BigNumber} from "#lib/utils/bignumber.ts";
+import type {ChartDataPoint} from "#lib/schemas/charts.ts";
 
 // Average number of days in a month (365.25 days per year / 12 months).
 // Kept as a literal (30.44) to preserve existing behavior.
@@ -7,7 +7,7 @@ const AVERAGE_DAYS_PER_MONTH = 30.44;
 
 // Locally-configured BigNumber for the all-time division (explicit precision,
 // no global side-effects).
-const RateBN = BigNumber.clone({ DECIMAL_PLACES: 20, ROUNDING_MODE: BigNumber.ROUND_HALF_UP });
+const RateBN = BigNumber.clone({ DECIMAL_PLACES: 20, ROUNDING_MODE: BigNumber.ROUND_HALF_UP, STRICT: false });
 
 // Fixed warm-up: skip points within this elapsed window after launch to avoid a
 // divide-by-near-zero spike. Fixed (not unit-dependent) so the all-time line's start

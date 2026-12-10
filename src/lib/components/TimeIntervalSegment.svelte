@@ -2,7 +2,7 @@
   import {page} from "$app/state";
   import {goto, preloadData} from "$app/navigation";
   import {SegmentedControl} from "@skeletonlabs/skeleton-svelte";
-  import {isValidTimeInterval} from "$lib/utils/time";
+  import {isValidTimeInterval} from "#lib/utils/time.ts";
 
   /** Delay before preloading data on hover (ms) */
   const PRELOAD_DEBOUNCE_MS = 80;
@@ -22,7 +22,7 @@
   const {display}: {display: boolean} = $props();
 
   const urlFor = (interval: TimeSpan) => {
-    const params = new URLSearchParams(page.url.searchParams);
+    const params = new URLSearchParams(page.url.search);
     params.set("interval", interval);
     return `${page.url.pathname}?${params.toString()}`;
   };
@@ -57,9 +57,9 @@
     // Make sure the interval is set to a valid value
     const urlInterval = page.url.searchParams.get('interval');
     if (!isValidTimeInterval(urlInterval)) {
-      const params = new URLSearchParams(page.url.searchParams);
+      const params = new URLSearchParams(page.url.search);
       params.set('interval', defaultInterval);
-      goto(`${page.url.pathname}?${params.toString()}`, {replaceState: true});
+      goto(`${page.url.pathname}?${params.toString()}`, {replace: true});
       return; // Let the next effect tick sync back the selectedInterval
     }
 
@@ -71,7 +71,7 @@
   function onIntervalChange(newInterval: TimeSpan) {
     const href = urlFor(newInterval);
     if (href !== `${page.url.pathname}?${page.url.searchParams.toString()}`) {
-      goto(href, { keepFocus: true, replaceState: true });
+      goto(href, {reset: false, replace: true});
     }
   }
 </script>
@@ -84,7 +84,9 @@
     <SegmentedControl.Control>
       <SegmentedControl.Indicator />
       {#each intervalOptions as option (option.value)}
+        <!-- Explicit padding/leading keep the Skeleton 4 sizing; Skeleton 5's default items are more compact. -->
         <SegmentedControl.Item
+                class="px-4 py-1 leading-[1.6]"
                 value={option.value}
                 onmouseenter={() => preloadInterval(option.value as TimeSpan)}
                 onfocus={() => preloadInterval(option.value as TimeSpan)}

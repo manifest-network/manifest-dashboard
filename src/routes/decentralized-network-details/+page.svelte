@@ -1,14 +1,14 @@
 <script lang="ts">
   import type {PageProps} from "./$types";
-  import type {GeoRecordArray} from "$lib/schemas/geo";
-  import {useAutoRefresh} from "$lib/utils/useAutoRefresh.svelte";
-  import {useStreamingData} from "$lib/utils/useStreamingData.svelte";
-  import ChartCardAsync from "$lib/components/ChartCardAsync.svelte";
-  import ErrorCard from "$lib/components/ErrorCard.svelte";
+  import type {GeoRecordArray} from "#lib/schemas/geo.ts";
+  import {useAutoRefresh} from "#lib/utils/useAutoRefresh.svelte.ts";
+  import {useStreamingData} from "#lib/utils/useStreamingData.svelte.ts";
+  import ChartCardAsync from "#lib/components/ChartCardAsync.svelte";
+  import ErrorCard from "#lib/components/ErrorCard.svelte";
   import {configs} from "./config";
 
   // Lazy-load Globe component (saves ~40-50KB from main bundle)
-  const Globe = import("$lib/components/Globe.svelte");
+  const Globe = import("#lib/components/Globe.svelte");
 
   const {data}: PageProps = $props();
 

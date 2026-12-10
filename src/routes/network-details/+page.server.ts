@@ -1,7 +1,7 @@
 import type {PageServerLoad} from "./$types";
 import {configs} from "./config";
-import {buildStreamingTasks} from "$lib/loaders/createStreamingLoader";
-import {loadCumsumMetric} from "$lib/loaders/loadCumsumMetric";
+import {buildStreamingTasks} from "#lib/loaders/createStreamingLoader.ts";
+import {loadCumsumMetric} from "#lib/loaders/loadCumsumMetric.ts";
 
 export const load: PageServerLoad = async (event) => {
   event.depends('data:network-details');

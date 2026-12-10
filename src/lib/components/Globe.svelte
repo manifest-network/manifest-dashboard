@@ -1,15 +1,16 @@
 <script lang="ts">
-  import { Chart, type ChartContextValue, Layer, GeoPath, GeoContext, GeoCircle, GeoVisible, Tooltip } from "layerchart"
+  import { Chart, type ChartState, Layer, Tooltip } from "layerchart"
+  import { GeoPath, GeoProjection, GeoCircle, GeoVisible } from "layerchart/geo"
   import {geoOrthographic} from "d3-geo"
   import Paused from 'carbon-icons-svelte/lib/Pause.svelte';
   import Play from 'carbon-icons-svelte/lib/Play.svelte';
-  import { worldGeoJson as countries } from "$lib/utils/worldTopology";
-  import type {GeoRecordArray, GeoRecord} from "$lib/schemas/geo";
-  import {clusterGeoPoints} from "$lib/utils/clustering";
+  import { worldGeoJson as countries } from "#lib/utils/worldTopology.ts";
+  import type {GeoRecordArray, GeoRecord} from "#lib/schemas/geo.ts";
+  import {clusterGeoPoints} from "#lib/utils/clustering.ts";
   import { AnimationFrames } from "runed";
 
-  const {data} = $props<{ data: GeoRecordArray }>();
-  let context = $state<ChartContextValue>();
+  const {data}: { data: GeoRecordArray } = $props();
+  let context = $state<ChartState>();
 
   // Memoized values - computed once when data changes via $effect
   let clusters = $state<ReturnType<typeof clusterGeoPoints>>([]);
@@ -73,7 +74,11 @@
       geo={{
         projection: geoOrthographic,
         fitGeojson: countries,
-        applyTransform: ["rotate"],
+      }}
+      transform={{
+        mode: "projection",
+        // Dragging only spins the globe; it never zooms or pans it.
+        apply: { rotation: true, scale: false, translate: false },
       }}
       ondragstart={animation.stop}
       bind:context
@@ -84,7 +89,7 @@
         ]}
         <Layer type="svg">
           <!-- Back -->
-          <GeoContext
+          <GeoProjection
             projection={geoOrthographic}
             fitGeojson={countries}
             rotate={{ yaw: yaw + 180, pitch: -pitch, roll: -roll }}
@@ -96,7 +101,7 @@
                 class="stroke-surface-content/5 fill-surface-content/10"
               />
             {/each}
-          </GeoContext>
+          </GeoProjection>
 
           <!-- Front -->
           {#each countries.features as country}
@@ -135,14 +140,14 @@
 
     <div class="absolute bottom-4 left-4 z-10 pointer-events-auto group">
       <button type="button"
-              class="btn preset-outlined-primary-800-200"
+              class="btn px-4 py-1 leading-[1.6] preset-outlined-primary-800-200"
               aria-label="Toggle globe rotation"
               title={animation.running ? "Pause rotation" : "Play rotation"}
               onclick={animation.toggle}>
         {#if animation.running}
-          <Paused size={24}/>
+          <Paused size={24} class="size-6"/>
         {:else}
-          <Play size={24}/>
+          <Play size={24} class="size-6"/>
         {/if}
       </button>
     </div>

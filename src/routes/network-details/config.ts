@@ -1,4 +1,4 @@
-import {formatBinaryUnit, formatLargeNumber} from "$lib/utils/format";
+import {formatBinaryUnit, formatLargeNumber} from "#lib/utils/format.ts";
 
 export const configs: ChartConfig[] = [
   {

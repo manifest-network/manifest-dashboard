@@ -1,6 +1,6 @@
 import {error, type RequestEvent} from "@sveltejs/kit";
-import {extractAndPrepareTimeParams} from "$lib/loaders/aggregateUtils";
-import type {ChartDataPoint} from "$lib/schemas/charts";
+import {extractAndPrepareTimeParams} from "#lib/loaders/aggregateUtils.ts";
+import type {ChartDataPoint} from "#lib/schemas/charts.ts";
 
 const SCALE_TO_MS: Record<TimeScale, number> = {
   "10 seconds": 10 * 1000,

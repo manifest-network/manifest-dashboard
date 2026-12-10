@@ -1,7 +1,7 @@
 <script lang="ts">
-  import {formatBinaryUnit, formatLargeNumber, formatRoundNumber} from "$lib/utils/format";
-  import Card from "$lib/components/Card.svelte";
-  import Metric from "$lib/components/Metric.svelte";
+  import {formatBinaryUnit, formatLargeNumber, formatRoundNumber} from "#lib/utils/format.ts";
+  import Card from "#lib/components/Card.svelte";
+  import Metric from "#lib/components/Metric.svelte";
 
   interface DecentralizedNetworkData {
     totalUniqueCountries: string;

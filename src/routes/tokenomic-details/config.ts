@@ -1,5 +1,5 @@
-import {formatBaseDenom} from "$lib/utils/format";
-import {BigNumber} from "bignumber.js";
+import {formatBaseDenom} from "#lib/utils/format.ts";
+import {BigNumber} from "#lib/utils/bignumber.ts";
 
 export const configs: ChartConfig[] = [
   {

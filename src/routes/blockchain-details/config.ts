@@ -1,4 +1,4 @@
-import {formatRoundNumber} from "$lib/utils/format";
+import {formatRoundNumber} from "#lib/utils/format.ts";
 
 export const configs: ChartConfig[] = [
   {

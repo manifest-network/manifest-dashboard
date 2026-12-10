@@ -1,11 +1,11 @@
 import {z} from "zod/v4";
-import {bigNumberLike} from "$lib/schemas/common";
-import {NETWORK} from "$env/static/private";
-import {BigNumber} from "bignumber.js";
+import {bigNumberLike} from "#lib/schemas/common.ts";
+import {NETWORK} from "$app/env/private";
+import {BigNumber} from "#lib/utils/bignumber.ts";
 import {memoize} from "lodash-es";
-import {METRIC_OFFSETS} from "$lib/config/offsets";
-import {METRIC_MODIFIERS} from "$lib/config/modifiers";
-import {getLaunchTime} from "$lib/server/launchTime";
+import {METRIC_OFFSETS} from "#lib/config/offsets.ts";
+import {METRIC_MODIFIERS} from "#lib/config/modifiers.ts";
+import {getLaunchTime} from "#lib/server/launchTime.ts";
 
 // A metric record as returned by the API when querying all metrics
 export const AllMetricRecordSchema = z.object({
@@ -53,7 +53,7 @@ function buildSchemaForMetric(metricKey: string) {
     // On Mainnet, offset metrics are launch-anchored: pre-launch reads 0, post-launch
     // has the offset subtracted (clamped >= 0). getLaunchTime() is resolved lazily here
     // (request time) and only when it actually matters, so it never runs during the
-    // build's analyse pass (see $lib/server/launchTime).
+    // build's analyse pass (see #lib/server/launchTime.ts).
     if (isMainnet && hasOffset) {
       const launchTime = getLaunchTime();
       if (ts < launchTime) {

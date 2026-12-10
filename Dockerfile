@@ -1,6 +1,7 @@
 # syntax=docker.io/docker/dockerfile:1
 
-FROM docker.io/oven/bun:1.2-slim AS base
+# Bun >= 1.4 is required: the Vite 8 / SvelteKit 3 build does not complete on older Bun runtimes.
+FROM docker.io/oven/bun:1.4-slim AS base
 
 # Install build dependencies from the committed lockfile
 FROM base AS deps
@@ -36,8 +37,9 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 svelte
+# The Debian base of this image ships groupadd/useradd but not addgroup/adduser.
+RUN groupadd --system --gid 1001 nodejs
+RUN useradd --system --uid 1001 --gid nogroup --no-create-home --shell /usr/sbin/nologin svelte
 
 COPY --from=builder --chown=svelte:nodejs /app/build ./build
 COPY --from=builder --chown=svelte:nodejs /app/package.json ./package.json

@@ -1,8 +1,8 @@
 import {error, type RequestEvent} from "@sveltejs/kit";
-import {extractAndPrepareTimeParams} from "$lib/loaders/aggregateUtils";
-import {type ChartDataPoint, ChartDataPointArraySchema} from "$lib/schemas/charts";
+import {extractAndPrepareTimeParams} from "#lib/loaders/aggregateUtils.ts";
+import {type ChartDataPoint, ChartDataPointArraySchema} from "#lib/schemas/charts.ts";
 import {type z} from "zod/v4";
-import {formatId} from "$lib/utils/format";
+import {formatId} from "#lib/utils/format.ts";
 
 export function createDataLoader(
   id: string,

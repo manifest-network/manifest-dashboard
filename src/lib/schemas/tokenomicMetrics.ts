@@ -1,6 +1,6 @@
 import {z} from "zod/v4";
-import {bigNumberLike} from "$lib/schemas/common";
-import {AllMetricRecordArraySchema, makePreprocessedMetricRecordSchema} from "$lib/schemas/metricRecord";
+import {bigNumberLike} from "#lib/schemas/common.ts";
+import {AllMetricRecordArraySchema, makePreprocessedMetricRecordSchema} from "#lib/schemas/metricRecord.ts";
 
 export const TokenomicMetricSchema = z.object({
   circulating_supply: bigNumberLike.default("0"),

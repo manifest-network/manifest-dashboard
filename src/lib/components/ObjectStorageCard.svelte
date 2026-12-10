@@ -1,13 +1,13 @@
 <script lang="ts">
-  import {formatBinaryUnit, formatNumber, formatLargeNumber} from "$lib/utils/format";
-  import Card from "$lib/components/Card.svelte";
-  import Metric from "$lib/components/Metric.svelte";
+  import {formatBinaryUnit, formatNumber, formatLargeNumber} from "#lib/utils/format.ts";
+  import Card from "#lib/components/Card.svelte";
+  import Metric from "#lib/components/Metric.svelte";
 
-  const {totalObjects, totalBuckets, usedStorage} = $props<{
+  const {totalObjects, totalBuckets, usedStorage}: {
     totalObjects: string,
     totalBuckets: string
     usedStorage: string
-  }>();
+  } = $props();
 </script>
 
 <Card title="Object Storage" href="/object-storage-details?interval=1 year">
