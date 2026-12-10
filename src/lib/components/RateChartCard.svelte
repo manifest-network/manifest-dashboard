@@ -5,7 +5,7 @@
   import {cubicInOut} from "svelte/easing";
   import {page} from "$app/state";
   import {goto} from "$app/navigation";
-  import {calculateRates, calculateAllTimeAverageRates, calculateAverage, RATE_UNIT_LABELS, RATE_UNITS_BY_TIMESPAN, isValidRateUnit, isValidTimeSpan} from "#lib/utils/rateCalculation.ts";
+  import {calculateRates, calculateAllTimeAverageRates, RATE_UNIT_LABELS, RATE_UNITS_BY_TIMESPAN, isValidRateUnit, isValidTimeSpan} from "#lib/utils/rateCalculation.ts";
 
   const {config, data, launchTime}: {config: RateChartConfig; data: ChartDataPoint[]; launchTime?: number} = $props();
 
@@ -60,19 +60,17 @@
   // Format rate unit label for title (e.g., "Per Day" -> "day")
   const unitLabel = $derived(RATE_UNIT_LABELS[rateUnit].replace('Per ', '').toLowerCase());
 
-  // Headline: all-time shows the latest point (current lifetime average); trailing shows
-  // the mean of the windowed series (data is DESC, so the latest point is index 0).
-  const headlineValue = $derived.by((): string | null => {
-    if (rateData.length === 0) return null;
-    return config.rateMode === 'all_time'
-      ? rateData[0].value
-      : calculateAverage(rateData).toFixed();
-  });
+  // Headline: the latest point of the visible series, as manifest-monitor shows it ("Latest in
+  // selected range"). For all-time that is the current lifetime average; for trailing it is the
+  // amount burned in the most recent window. Data is DESC, so the latest point is index 0.
+  const headlineValue = $derived(rateData.length > 0 ? rateData[0].value : null);
 
+  // Same heading as manifest-monitor ("MFX Burn Rate (trailing) · per day"), followed by the
+  // value in this dashboard's "Title: value" form. The heading already names the period.
   const title = $derived(
-    headlineValue !== null
-      ? `${config.title}: ${formatBaseDenom(headlineValue, 4)} ${config.unitSuffix}/${unitLabel}`
-      : `${config.title}: N/A`
+    `${config.title} · per ${unitLabel}: ${
+      headlineValue !== null ? `${formatBaseDenom(headlineValue, 4)} ${config.unitSuffix}` : "N/A"
+    }`
   );
 
   // Per-unit y-axis dimension that tracks the selector (e.g. "MFX per day")
