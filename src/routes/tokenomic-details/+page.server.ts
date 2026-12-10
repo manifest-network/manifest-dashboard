@@ -7,7 +7,7 @@ import {loadAggregateSupplyMetric} from "#lib/loaders/loadAggregateSupplyMetrics
 import {loadStaticMetric} from "#lib/loaders/loadStaticMetric.ts";
 import {loadRateBaselines} from "#lib/loaders/loadRateBaselines.ts";
 import {getLaunchTime} from "#lib/server/launchTime.ts";
-import type {ChartDataPoint} from "#lib/schemas/charts.ts";
+import type {RateBaselines} from "#lib/utils/rateCalculation.ts";
 import {IntervalMap, isValidTimeInterval, TIME_SCALE_MS} from "#lib/utils/time.ts";
 
 export const load: PageServerLoad = async (event) => {
@@ -31,10 +31,10 @@ export const load: PageServerLoad = async (event) => {
     return loadAggregateMetric(config.id, config.type, asOf);
   });
 
-  // Exact window starts for the trailing burn-rate charts, one set per source metric. The
-  // rate charts themselves are built in the browser from the metric already sent in `charts`,
-  // so each burn history is streamed once.
-  const rateBaselines: Record<string, Promise<ChartDataPoint[]>> = {};
+  // What the trailing burn-rate charts need beyond their source metric, one set per metric.
+  // The rate charts themselves are built in the browser from the metric already sent in
+  // `charts`, so each burn history is streamed once.
+  const rateBaselines: Record<string, Promise<RateBaselines>> = {};
   for (const config of rateConfigs) {
     const sourcePromise = charts[config.sourceMetricId];
     if (sourcePromise && config.rateMode === 'trailing') {

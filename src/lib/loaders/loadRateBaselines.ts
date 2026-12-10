@@ -1,22 +1,30 @@
 import type {RequestEvent} from "@sveltejs/kit";
 import type {ChartDataPoint} from "#lib/schemas/charts.ts";
-import {loadMetricValueAt} from "./loadMetricValueAt";
+import {loadLatestSampleTime, loadMetricValueAt} from "./loadMetricValueAt";
 import {IntervalMap, isValidTimeInterval, TIME_SCALE_MS} from "#lib/utils/time.ts";
-import {newestWindowStarts, RATE_UNITS_BY_TIMESPAN, toBucketEndSamples} from "#lib/utils/rateCalculation.ts";
+import {
+  newestWindowStarts,
+  observedUntil,
+  RATE_UNITS_BY_TIMESPAN,
+  toBucketEndSamples,
+  type RateBaselines,
+} from "#lib/utils/rateCalculation.ts";
 
 /**
- * Loads the exact window starts for the newest point of a metric's trailing burn-rate chart:
- * the total one rate unit before that point, for each unit the interval offers.
+ * Looks up what a metric's trailing burn-rate chart needs beyond the bucketed metric, both
+ * for its newest point, the one shown in the title:
  *
- * The start of the newest point's window rarely falls on a bucket edge, so the bucketed
- * metric cannot supply it. These values make the newest rate, the one in the title, exact.
+ * - how far the newest bucket was actually observed, so an old total is not presented as
+ *   current when collection has stopped;
+ * - the total exactly one rate unit before that point, for each unit the interval offers.
+ *   That instant rarely falls on a bucket edge, so the bucketed metric cannot supply it.
  *
  * `source` must be the metric loaded with the same `asOf` (see loadAggregateMetric). The
  * lookups wait for it, because they depend on which sample turns out to be the newest. They
  * run one at a time: the page already loads every chart at once, and these are small.
  *
- * Never rejects. A value that cannot be loaded is left out, and the rate falls back to the
- * nearest bucket edge.
+ * Never rejects. A lookup that fails is left out: the newest bucket is then taken as
+ * observed to its end, and the rate falls back to the nearest bucket edge.
  */
 export async function loadRateBaselines(
   event: RequestEvent,
@@ -24,23 +32,32 @@ export async function loadRateBaselines(
   id: string,
   type: ChartType,
   asOf: Date
-): Promise<ChartDataPoint[]> {
+): Promise<RateBaselines> {
+  const baselines: RateBaselines = {observedUntilMs: null, anchors: []};
   const interval = event.url.searchParams.get("interval");
   if (!isValidTimeInterval(interval)) {
-    return [];
+    return baselines;
   }
 
-  const baselines: ChartDataPoint[] = [];
   try {
     const {data} = await source;
-    if (data === null) {
-      return [];
+    if (data === null || data.length === 0) {
+      return baselines;
     }
-    const samples = toBucketEndSamples(data, TIME_SCALE_MS[IntervalMap[interval]], asOf.getTime());
+    const asOfMs = asOf.getTime();
+    const bucketMs = TIME_SCALE_MS[IntervalMap[interval]];
+
+    // Rows are newest first and dated at the start of their bucket.
+    const newestStartMs = data[0].date.getTime();
+    const newestEnd = new Date(Math.min(newestStartMs + bucketMs, asOfMs));
+    const latestSample = await loadLatestSampleTime(id, type, data[0].date, newestEnd)(event);
+    baselines.observedUntilMs = observedUntil(newestStartMs, bucketMs, asOfMs, latestSample?.getTime() ?? null);
+
+    const samples = toBucketEndSamples(data, bucketMs, baselines.observedUntilMs);
     for (const at of newestWindowStarts(samples, RATE_UNITS_BY_TIMESPAN[interval].units)) {
-      const baseline = await loadMetricValueAt(id, type, at)(event);
-      if (baseline !== null) {
-        baselines.push(baseline);
+      const anchor = await loadMetricValueAt(id, type, at)(event);
+      if (anchor !== null) {
+        baselines.anchors.push(anchor);
       }
     }
   } catch (e) {

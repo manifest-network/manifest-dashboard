@@ -21,9 +21,10 @@
   );
 
   // Each rate chart's source, built from the metric already loaded for its cumulative chart.
-  // A trailing chart also waits for its exact window starts; an all-time chart does not use
-  // them, so it is ready as soon as the metric is. Everything a source combines comes from
-  // the same load, so a refresh replaces it in one step.
+  // A trailing chart also waits for its baselines. An all-time chart does not use them, so
+  // it is ready as soon as the metric is, and takes the newest bucket as observed up to the
+  // end of the requested range. Everything a source combines comes from the same load, so a
+  // refresh replaces it in one step.
   const rateSources = $derived.by(() => {
     const {asOfMs, bucketMs} = data.rateRange;
     const sources: Record<string, Promise<ChartResult<RateSource>>> = {};
@@ -31,8 +32,8 @@
       const metric = data.charts[config.sourceMetricId];
       if (!metric) continue;
       const baselines = config.rateMode === 'trailing' ? data.rateBaselines[config.sourceMetricId] : undefined;
-      sources[config.id] = Promise.all([metric, baselines ?? []]).then(
-        ([result, anchors]) => toRateSource(result, anchors, bucketMs, asOfMs)
+      sources[config.id] = Promise.all([metric, baselines]).then(([result, lookedUp]) =>
+        toRateSource(result, lookedUp?.anchors ?? [], bucketMs, lookedUp?.observedUntilMs ?? asOfMs)
       );
     }
     return sources;

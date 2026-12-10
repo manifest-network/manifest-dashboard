@@ -6,6 +6,7 @@ import {
   toBucketEndSamples,
   toRateSource,
   newestWindowStarts,
+  observedUntil,
   latestValueAt,
   MIN_ELAPSED_MS,
   MS_PER_UNIT,
@@ -287,11 +288,89 @@ describe('newest point just after a bucket edge', () => {
     expect(out[0].value).toBe('43834');
   });
 
-  it('cannot use an anchor counted back from asOf: it is later than the window start', () => {
+  it('does not use an anchor counted back from asOf: it is not at the window start', () => {
     const late = exactValueAt(asOf - MS_PER_UNIT.per_month, SCRAPE);
     const out = calculateRates(samples, 'per_month', [late]);
     // Falls back to the bucket edge before the window start: 61 buckets, 30.5 days.
     expect(out[0].value).toBe(String(30.5 * 24 * 60));
+  });
+});
+
+describe('anchors apply to their own window only', () => {
+  it('does not turn another unit\'s anchor into a start sample for an older point', () => {
+    // One-week view, hourly samples. The 00:00 point has no sample an hour before it, so it
+    // has no hourly rate. The daily anchor for the newest point (01:00 the day before) must
+    // not stand in: that would plot 23 units over 23 hours as an hourly rate.
+    const samples = pts(['2026-01-02T01:00:00Z', '25'], ['2026-01-02T00:00:00Z', '24']);
+    const dailyAnchor = pts(['2026-01-01T01:00:00Z', '1']);
+    const hourly = calculateRates(samples, 'per_hour', dailyAnchor);
+    expect(hourly.map((p) => [p.date.toISOString(), p.value])).toEqual([['2026-01-02T01:00:00.000Z', '1']]);
+    // The same anchor is used where it belongs: the newest point's daily window.
+    const daily = calculateRates(samples, 'per_day', dailyAnchor);
+    expect(daily.map((p) => [p.date.toISOString(), p.value])).toEqual([['2026-01-02T01:00:00.000Z', '24']]);
+  });
+
+  it('computes a rate from a single sample and its anchor', () => {
+    const out = calculateRates(pts(['2026-01-02T01:00:00Z', '25']), 'per_day', pts(['2026-01-01T01:00:00Z', '1']));
+    expect(out.map((p) => p.value)).toEqual(['24']);
+  });
+});
+
+describe('observedUntil', () => {
+  const bucketStart = new Date('2026-03-10T12:00:00Z').getTime();
+  const asOf = new Date('2026-03-10T17:00:00Z').getTime();
+
+  it('ends one minute after the start of the minute holding the last sample', () => {
+    const lastSample = new Date('2026-03-10T12:05:00Z').getTime();
+    expect(new Date(observedUntil(bucketStart, 6 * HOUR, asOf, lastSample)).toISOString()).toBe('2026-03-10T12:06:00.000Z');
+  });
+
+  it('never passes the end of the requested range or of the bucket', () => {
+    const justNow = new Date('2026-03-10T16:59:00Z').getTime();
+    expect(observedUntil(bucketStart, 6 * HOUR, asOf - 30_000, justNow)).toBe(asOf - 30_000);
+    const lastMinute = new Date('2026-03-10T17:59:00Z').getTime();
+    expect(observedUntil(bucketStart, 6 * HOUR, asOf + 6 * HOUR, lastMinute)).toBe(bucketStart + 6 * HOUR);
+  });
+
+  it('assumes the bucket was observed to its end when the last sample is unknown', () => {
+    expect(observedUntil(bucketStart, 6 * HOUR, asOf, null)).toBe(asOf);
+    expect(observedUntil(bucketStart - 6 * HOUR, 6 * HOUR, asOf, null)).toBe(bucketStart);
+  });
+});
+
+describe('collection stops early in the newest bucket', () => {
+  // One-month view, six-hour buckets. 80 burned at 14:00 yesterday. Collection stopped after
+  // the 12:05 sample today; the page is refreshed at 17:00.
+  const asOf = new Date('2026-03-10T17:00:00Z').getTime();
+  const rows = pts(
+    ['2026-03-10T12:00:00Z', '80'], // one sample, at 12:05
+    ['2026-03-10T06:00:00Z', '80'],
+    ['2026-03-10T00:00:00Z', '80'],
+    ['2026-03-09T18:00:00Z', '80'],
+    ['2026-03-09T12:00:00Z', '80'], // the burn, at 14:00
+    ['2026-03-09T06:00:00Z', '0'],
+    ['2026-03-09T00:00:00Z', '0'],
+  );
+  // The total at any instant, for the anchor lookups.
+  const totalAt = (iso: string) => pts([iso, new Date(iso) > new Date('2026-03-09T14:00:00Z') ? '80' : '0']);
+
+  it('dates the newest point at the last sample and still counts the burn', () => {
+    const lastSample = new Date('2026-03-10T12:05:00Z').getTime();
+    const until = observedUntil(rows[0].date.getTime(), 6 * HOUR, asOf, lastSample);
+    const samples = toBucketEndSamples(rows, 6 * HOUR, until);
+    expect(samples[0].date.toISOString()).toBe('2026-03-10T12:06:00.000Z');
+
+    const [start] = newestWindowStarts(samples, ['per_day']);
+    expect(start.toISOString()).toBe('2026-03-09T12:06:00.000Z');
+    const out = calculateRates(samples, 'per_day', totalAt(start.toISOString()));
+    expect([out[0].date.toISOString(), out[0].value]).toEqual(['2026-03-10T12:06:00.000Z', '80']);
+  });
+
+  it('would read 0 if the stale total were dated at the refresh time', () => {
+    const samples = toBucketEndSamples(rows, 6 * HOUR, asOf);
+    const [start] = newestWindowStarts(samples, ['per_day']);
+    const out = calculateRates(samples, 'per_day', totalAt(start.toISOString()));
+    expect([out[0].date.toISOString(), out[0].value]).toEqual(['2026-03-10T17:00:00.000Z', '0']);
   });
 });
 
