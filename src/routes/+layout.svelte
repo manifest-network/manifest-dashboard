@@ -4,6 +4,7 @@
   import {AppBar, Progress} from '@skeletonlabs/skeleton-svelte';
   import TimeIntervalSegment from "#lib/components/TimeIntervalSegment.svelte";
   import {page, navigating} from "$app/state";
+  import {useScrollRestore} from "#lib/utils/useScrollRestore.ts";
 
   // Initialize theme on client mount
   $effect(() => {
@@ -16,6 +17,8 @@
   );
 
   let {children} = $props();
+
+  useScrollRestore();
 </script>
 
 {#if theme.initialized}
@@ -31,8 +34,10 @@
   {/if}
 
   <!-- The document itself scrolls (no inner scroll container), so SvelteKit resets the
-       scroll position on navigation and restores it on back/forward. -->
-  <div class="flex flex-col min-h-screen">
+       scroll position on navigation and restores it on back/forward.
+       `overflow-x-clip` keeps content wider than the viewport from widening the document;
+       unlike `overflow-x-hidden` it creates no scroll container, so the app bar stays sticky. -->
+  <div class="flex flex-col min-h-screen overflow-x-clip">
     <AppBar class="sticky top-0 z-20">
       <AppBar.Toolbar class="grid-cols-[auto_auto_auto]">
        <AppBar.Lead>
@@ -43,7 +48,9 @@
           </div>
        </AppBar.Lead>
 
-        <AppBar.Headline>
+        <!-- `min-w-0` lets this column shrink below the selector's width on narrow screens;
+             the selector then scrolls inside it instead of widening the document. -->
+        <AppBar.Headline class="min-w-0">
           <TimeIntervalSegment display={isDetailPage} />
         </AppBar.Headline>
       </AppBar.Toolbar>

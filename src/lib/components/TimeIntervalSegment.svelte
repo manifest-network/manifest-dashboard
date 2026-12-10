@@ -68,6 +68,20 @@
     }
   });
 
+  // On narrow screens the selector is wider than the toolbar and scrolls horizontally.
+  // Keep the selected option in view, e.g. when a link opens the page on "1 day".
+  let scroller = $state<HTMLElement>();
+
+  $effect(() => {
+    const index = intervalOptions.findIndex((option) => option.value === selectedInterval);
+    const item = scroller?.querySelectorAll<HTMLElement>('[data-part="item"]')[index];
+    if (!scroller || !item) return;
+    const box = scroller.getBoundingClientRect();
+    const rect = item.getBoundingClientRect();
+    // Centre the option; the browser clamps this, so it is a no-op when everything fits.
+    scroller.scrollLeft += rect.left + rect.width / 2 - (box.left + box.width / 2);
+  });
+
   function onIntervalChange(newInterval: TimeSpan) {
     const href = urlFor(newInterval);
     if (href !== `${page.url.pathname}?${page.url.searchParams.toString()}`) {
@@ -77,25 +91,27 @@
 </script>
 
 {#if display && selectedInterval}
-  <SegmentedControl value={selectedInterval}
-         name="interval"
-         orientation="horizontal"
-         onValueChange={(e) => onIntervalChange(e.value as TimeSpan)}>
-    <SegmentedControl.Control>
-      <SegmentedControl.Indicator />
-      {#each intervalOptions as option (option.value)}
-        <!-- Explicit padding/leading keep the Skeleton 4 sizing; Skeleton 5's default items are more compact. -->
-        <SegmentedControl.Item
-                class="px-4 py-1 leading-[1.6]"
-                value={option.value}
-                onmouseenter={() => preloadInterval(option.value as TimeSpan)}
-                onfocus={() => preloadInterval(option.value as TimeSpan)}
-                onpointerenter={() => preloadInterval(option.value as TimeSpan)}
-        >
-          <SegmentedControl.ItemText>{option.value}</SegmentedControl.ItemText>
-          <SegmentedControl.ItemHiddenInput />
-        </SegmentedControl.Item>
-      {/each}
-    </SegmentedControl.Control>
-  </SegmentedControl>
+  <div bind:this={scroller} class="overflow-x-auto [scrollbar-width:none]">
+    <SegmentedControl value={selectedInterval}
+           name="interval"
+           orientation="horizontal"
+           onValueChange={(e) => onIntervalChange(e.value as TimeSpan)}>
+      <SegmentedControl.Control>
+        <SegmentedControl.Indicator />
+        {#each intervalOptions as option (option.value)}
+          <!-- Explicit padding/leading keep the Skeleton 4 sizing; Skeleton 5's default items are more compact. -->
+          <SegmentedControl.Item
+                  class="px-4 py-1 leading-[1.6]"
+                  value={option.value}
+                  onmouseenter={() => preloadInterval(option.value as TimeSpan)}
+                  onfocus={() => preloadInterval(option.value as TimeSpan)}
+                  onpointerenter={() => preloadInterval(option.value as TimeSpan)}
+          >
+            <SegmentedControl.ItemText>{option.value}</SegmentedControl.ItemText>
+            <SegmentedControl.ItemHiddenInput />
+          </SegmentedControl.Item>
+        {/each}
+      </SegmentedControl.Control>
+    </SegmentedControl>
+  </div>
 {/if}
