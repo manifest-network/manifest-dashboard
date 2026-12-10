@@ -104,8 +104,11 @@
 
 <section>
   <div class="relative h-[300px] p-4 rounded-sm">
-    <div class="absolute top-2 left-4 right-4 flex items-center justify-between z-10">
-      <h3 class="card-title" title={description}>
+    <!-- The title takes the space left of the unit selector and wraps within it. When the card
+         is too narrow for both (two-column grid on a phone), the selector moves to its own
+         row instead of overflowing the card. -->
+    <div class="absolute top-2 left-4 right-4 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 z-10">
+      <h3 class="card-title flex-1 basis-32" title={description}>
         {title}
         <!-- Expose the disclosure text to assistive tech / touch (native `title` is not reliably announced) -->
         <span class="sr-only"> — {description}</span>
@@ -114,7 +117,7 @@
       <select
         value={rateUnit}
         onchange={onRateUnitChange}
-        class="px-2 py-1 text-sm rounded border border-surface-300-700 bg-surface-100-900 cursor-pointer"
+        class="max-w-full px-2 py-1 text-sm rounded border border-surface-300-700 bg-surface-100-900 cursor-pointer"
       >
         {#each availableUnits.units as unit}
           <option value={unit}>{RATE_UNIT_LABELS[unit]}</option>

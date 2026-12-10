@@ -1,4 +1,4 @@
-import {afterNavigate, beforeNavigate} from "$app/navigation";
+import {onNavigate} from "$app/navigation";
 
 /** Stop waiting for the document to grow after this long (ms). */
 const RESTORE_TIMEOUT_MS = 10_000;
@@ -18,21 +18,27 @@ const USER_INPUT_EVENTS = ["wheel", "touchstart", "pointerdown", "keydown"] as c
  * Must be called during component initialisation.
  */
 export function useScrollRestore() {
-  let saved: {x: number; y: number} | null = null;
   let stop: (() => void) | undefined;
 
-  beforeNavigate(({type, to}) => {
+  // `onNavigate` runs for every navigation that is about to render, unlike `beforeNavigate`,
+  // which SvelteKit skips when a navigation starts while another is still loading.
+  onNavigate(({type, to, complete}) => {
     stop?.();
-    // Only back/forward navigations carry a saved offset. In `afterNavigate`, `to.scroll` is
-    // the offset actually applied (already clamped), so it has to be read here.
-    saved = type === "popstate" ? (to?.scroll ?? null) : null;
-  });
 
-  afterNavigate(() => {
-    const target = saved;
-    saved = null;
+    // Only back/forward navigations carry a saved offset. It has to be read here: by
+    // `afterNavigate`, `to.scroll` holds the offset actually applied, already clamped.
+    const target = type === "popstate" ? to?.scroll : null;
     if (!target) return;
 
+    // `complete` settles for this navigation only, and rejects if another one supersedes
+    // it, so the offset can never be applied to a different page.
+    complete.then(
+      () => restoreAsDocumentGrows({x: target.x, y: target.y}),
+      () => {},
+    );
+  });
+
+  function restoreAsDocumentGrows(target: {x: number; y: number}) {
     const reached = () => Math.abs(window.scrollY - target.y) < 1;
     if (reached()) return;
 
@@ -54,5 +60,5 @@ export function useScrollRestore() {
       window.addEventListener(name, onUserInput, {passive: true});
     }
     observer.observe(document.body);
-  });
+  }
 }

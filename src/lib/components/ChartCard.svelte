@@ -19,7 +19,9 @@
 
 <section>
   <div class="relative h-[300px] p-4 rounded-sm">
-    <h3 class="absolute top-2 left-4 card-title">
+    <!-- Bounded on the right and allowed to break long words, so a narrow card (two-column
+         grid on a phone) wraps the title instead of letting it run past the card. -->
+    <h3 class="absolute top-2 left-4 right-4 card-title break-words">
       {title}
     </h3>
     <AreaChart

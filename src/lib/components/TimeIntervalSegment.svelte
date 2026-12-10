@@ -73,13 +73,24 @@
   let scroller = $state<HTMLElement>();
 
   $effect(() => {
+    const el = scroller;
     const index = intervalOptions.findIndex((option) => option.value === selectedInterval);
-    const item = scroller?.querySelectorAll<HTMLElement>('[data-part="item"]')[index];
-    if (!scroller || !item) return;
-    const box = scroller.getBoundingClientRect();
-    const rect = item.getBoundingClientRect();
-    // Centre the option; the browser clamps this, so it is a no-op when everything fits.
-    scroller.scrollLeft += rect.left + rect.width / 2 - (box.left + box.width / 2);
+    if (!el || index < 0) return;
+
+    const reveal = () => {
+      const item = el.querySelectorAll<HTMLElement>('[data-part="item"]')[index];
+      if (!item) return;
+      const box = el.getBoundingClientRect();
+      const rect = item.getBoundingClientRect();
+      // Centre the option; the browser clamps this, so it is a no-op when everything fits.
+      el.scrollLeft += rect.left + rect.width / 2 - (box.left + box.width / 2);
+    };
+
+    // The observer fires once on `observe`, then whenever the selector's width changes
+    // (rotating a phone, resizing the window, the logo finishing loading).
+    const observer = new ResizeObserver(reveal);
+    observer.observe(el);
+    return () => observer.disconnect();
   });
 
   function onIntervalChange(newInterval: TimeSpan) {
