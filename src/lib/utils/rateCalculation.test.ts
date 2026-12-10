@@ -438,6 +438,38 @@ describe('anchors check each other', () => {
   });
 });
 
+describe('a kept anchor bounds the fallback sample', () => {
+  // One-hour view during an outage with zeros. Both windows end at 17:40 on a total of 1,010.
+  const samples = pts(['2026-04-03T17:40:00Z', '1010'], ['2026-04-03T17:21:00Z', '0']);
+  const fifteen = pts(['2026-04-03T17:25:00Z', '1000']);
+  const fiveZero = pts(['2026-04-03T17:35:00Z', '0']);
+
+  it('omits the five-minute point instead of falling back to a sample the anchor rules out', () => {
+    // The 17:35 zero is rejected. The 17:21 zero must not replace it: the 17:25 reading
+    // shows the total was already at least 1,000 by 17:35.
+    const anchors = [...fiveZero, ...fifteen];
+    expect(calculateRates(samples, 'per_5min', anchors)).toEqual([]);
+    expect(calculateRates(samples, 'per_15min', anchors).map((p) => p.value)).toEqual(['10']);
+  });
+
+  it('still falls back when the sample agrees with the anchor', () => {
+    const agreeing = pts(['2026-04-03T17:40:00Z', '1010'], ['2026-04-03T17:31:00Z', '1000']);
+    expect(calculateRates(agreeing, 'per_5min', fifteen).map((p) => p.value)).toEqual(['10']);
+  });
+
+  it('still falls back for points whose window starts before the anchor', () => {
+    const history = pts(
+      ['2026-04-03T17:40:00Z', '1010'],
+      ['2026-04-03T17:24:00Z', '900'],
+      ['2026-04-03T17:10:00Z', '500'],
+    );
+    // 17:24 minus five minutes is 17:19, before the 17:25 anchor; the 17:10 sample is used.
+    expect(calculateRates(history, 'per_5min', fifteen).map((p) => [p.date.toISOString(), p.value])).toEqual([
+      ['2026-04-03T17:24:00.000Z', '400'],
+    ]);
+  });
+});
+
 describe('latestSampleWithValue', () => {
   it('finds the newest minute that holds the bucket total, skipping later zeros', () => {
     const rows = pts(

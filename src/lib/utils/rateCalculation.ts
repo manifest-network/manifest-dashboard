@@ -261,7 +261,10 @@ export function dropNonMonotonicSamples(data: ChartDataPoint[]): ChartDataPoint[
  * An anchor is a separate reading and can be bad in the same way a sample can (an exporter
  * writing zeros through an outage). Anchors that contradict the rest of what is known are
  * ignored, and the sample at or before the window start is used instead (see
- * consistentAnchors).
+ * consistentAnchors). The anchors that are kept also bound that fallback: a sample below a
+ * kept anchor that is closer to the window start is not used, and the point is left out.
+ * Together these keep a shorter window from ever showing more than a longer one that ends
+ * at the same point.
  *
  * @param data - Cumulative ChartDataPoint[] sorted by date DESC
  * @param rateUnit - The target rate unit (determines window size)
@@ -292,6 +295,13 @@ export function calculateRates(
       }
       if (j >= clean.length) {
         // No value at/before the window start — skip
+        continue;
+      }
+      // A kept anchor dated at or before the window start is a lower bound on the total
+      // there. A sample below it is older than the anchor and no longer describes the start
+      // of this window, so the point has no usable start value. The anchor does not stand in
+      // for it: it belongs to another window.
+      if (knownFloorAt(anchorByTime, startMs)?.isGreaterThan(clean[j].value)) {
         continue;
       }
       start = clean[j];
@@ -351,6 +361,18 @@ function consistentAnchors(
   }
 
   return kept;
+}
+
+// The highest total a kept anchor establishes at or before `atMs`, or null if none does.
+// Kept anchors rise with time, so this is the latest one at or before `atMs`.
+function knownFloorAt(kept: Map<number, ChartDataPoint>, atMs: number): BigNumber | null {
+  let floor: BigNumber | null = null;
+  for (const [time, anchor] of kept) {
+    if (time <= atMs) {
+      floor = floor === null ? new BigNumber(anchor.value) : BigNumber.max(floor, anchor.value);
+    }
+  }
+  return floor;
 }
 
 /**
