@@ -1,19 +1,7 @@
 import {error, type RequestEvent} from "@sveltejs/kit";
 import {extractAndPrepareTimeParams} from "#lib/loaders/aggregateUtils.ts";
 import type {ChartDataPoint} from "#lib/schemas/charts.ts";
-
-const SCALE_TO_MS: Record<TimeScale, number> = {
-  "10 seconds": 10 * 1000,
-  "1 minute": 60 * 1000,
-  "1 hour": 60 * 60 * 1000,
-  "5 hours": 5 * 60 * 60 * 1000,
-  "12 hours": 12 * 60 * 60 * 1000,
-  "1 day": 24 * 60 * 60 * 1000,
-  "1 week": 7 * 24 * 60 * 60 * 1000,
-  "1 month": 30 * 24 * 60 * 60 * 1000,
-  "3 months": 90 * 24 * 60 * 60 * 1000,
-  "1 year": 365 * 24 * 60 * 60 * 1000,
-};
+import {TIME_SCALE_MS} from "#lib/utils/time.ts";
 
 // Maximum number of data points to generate to prevent memory issues
 const MAX_DATA_POINTS = 1000;
@@ -42,7 +30,7 @@ export function loadStaticMetric(id: string, staticValue: number) {
     const startDate = new Date(p_from);
     const endDate = new Date(p_to);
     const value = String(staticValue);
-    const requestedIntervalMs = SCALE_TO_MS[p_interval];
+    const requestedIntervalMs = TIME_SCALE_MS[p_interval];
 
     const start = startDate.getTime();
     const end = endDate.getTime();

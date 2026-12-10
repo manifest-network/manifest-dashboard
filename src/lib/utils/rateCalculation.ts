@@ -58,6 +58,36 @@ export function isValidTimeSpan(span: string | null): span is TimeSpan {
 }
 
 /**
+ * Prepares a bucketed rising total (e.g. total burned) for the rate charts: keeps the
+ * buckets that had ended by `asOfMs`, the end of the requested range, and dates each at its
+ * END.
+ *
+ * The API dates each row at the start of its bucket and returns the highest value in the
+ * bucket. For a total that only rises, that is the value at the end of the bucket. With each
+ * sample dated where its value belongs, a trailing window spans exactly the selected period
+ * whenever that period is a whole number of buckets (see IntervalMap).
+ *
+ * The newest bucket is usually still filling. Its value belongs to no known instant, and the
+ * start of a window ending "now" falls between samples, so it is left out. The newest rate is
+ * therefore as of the last completed bucket, up to one bucket ago.
+ */
+export function toCompletedBucketSamples(
+  data: ChartDataPoint[],
+  bucketMs: number,
+  asOfMs: number
+): ChartDataPoint[] {
+  const samples: ChartDataPoint[] = [];
+  for (const point of data) {
+    const endMs = point.date.getTime() + bucketMs;
+    if (endMs <= asOfMs) {
+      const date = new Date(endMs);
+      samples.push({...point, key: date.toISOString(), date});
+    }
+  }
+  return samples;
+}
+
+/**
  * Drop bad/missing samples from a monotonically non-decreasing cumulative counter.
  * Input/output are sorted DESC by date (newest first). Walking oldest->newest,
  * any point that falls below the running maximum (a decrease, including a drop to 0
