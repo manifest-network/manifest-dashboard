@@ -66,6 +66,17 @@
     const key = `${city},${country}`;
     return cityCount[key] || 1;
   };
+
+  // A cluster holds one record per node, so a city hosting several nodes appears several
+  // times. Keep one record per city for the tooltip; its count comes from `cityCount`.
+  const uniqueCities = (points: readonly GeoRecord[]) => {
+    const byCity = new Map<string, GeoRecord>();
+    for (const p of points) {
+      const key = `${p.city},${p.country_name}`;
+      if (!byCity.has(key)) byCity.set(key, p);
+    }
+    return [...byCity.values()];
+  };
 </script>
 
 <main>
@@ -128,9 +139,9 @@
         </Layer>
 
         <Tooltip.Root>
-          {@const points: readonly GeoRecord[] = (context.tooltip.data?.points ?? [])}
+          {@const cities = uniqueCities(context.tooltip.data?.points ?? [])}
           <Tooltip.List>
-            {#each points as p}
+            {#each cities as p (`${p.city},${p.country_name}`)}
               <Tooltip.Item label={p.city} value={getCityCount(p.city, p.country_name)} />
             {/each}
           </Tooltip.List>

@@ -103,9 +103,15 @@
 </script>
 
 <section>
-  <div class="relative h-[300px] p-4 rounded-sm">
-    <div class="absolute top-2 left-4 right-4 flex items-center justify-between z-10">
-      <h3 class="card-title" title={description}>
+  <!-- The header is in the layout flow and the plot starts below it, so a tall header (wrapped
+       title, selector on its own row) never covers the plot. With a one-line header the card
+       is 300px tall; it grows only when the plot would otherwise drop below 180px. -->
+  <div class="flex flex-col min-h-[300px] px-4 pt-2 pb-4 rounded-sm">
+    <!-- The title takes the space left of the unit selector and wraps within it. When the card
+         is too narrow for both (two-column grid on a phone), the selector moves to its own
+         row instead of overflowing the card. -->
+    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <h3 class="card-title flex-1 basis-32" title={description}>
         {title}
         <!-- Expose the disclosure text to assistive tech / touch (native `title` is not reliably announced) -->
         <span class="sr-only"> — {description}</span>
@@ -114,7 +120,7 @@
       <select
         value={rateUnit}
         onchange={onRateUnitChange}
-        class="px-2 py-1 text-sm rounded border border-surface-300-700 bg-surface-100-900 cursor-pointer"
+        class="max-w-full px-2 py-1 text-sm rounded border border-surface-300-700 bg-surface-100-900 cursor-pointer"
       >
         {#each availableUnits.units as unit}
           <option value={unit}>{RATE_UNIT_LABELS[unit]}</option>
@@ -122,60 +128,65 @@
       </select>
     </div>
 
-    {#if rateData.length > 0}
-      <AreaChart
-        data={rateData}
-        x="date"
-        y={(v) => Number(v.value)}
-        yNice={true}
-        padding={{left: 50, bottom: 50, top: 28}}
-        props={{
-          xAxis: {
-            label: "Timestamp",
-          },
-          yAxis: {
-            label: yAxisLabel,
-            format: (v) => config.yAxisFormatter ? config.yAxisFormatter(String(v)) : formatLargeNumber(v, 0),
-            ticks: yTicks,
-          },
-          highlight: {points: {r: 3, class: "stroke-2 stroke-surface-100"}}
-        }}
-      >
-        {#snippet tooltip({context})}
-          <Tooltip.Root>
-            <Tooltip.Item
-              label="Date"
-              value={context.tooltip.data?.date}
-              format={formatChartDate}
-            />
-            <Tooltip.Item
-              label={yAxisLabel}
-              value={context.tooltip.data?.value}
-              format={config.tooltipValueFormatter ?? ((v) => v)}
-            />
-          </Tooltip.Root>
-        {/snippet}
-        {#snippet marks()}
-          {#key `${rateData?.[0]?.date}-${rateData?.[rateData.length-1]?.date}-${rateData.length}-${rateUnit}`}
-            <ChartClipPath
-              initialWidth={0}
-              motion={{
-                width: {type: "tween", duration: 1000, easing: cubicInOut},
-              }}
-            >
-              <LinearGradient class="from-primary/50 to-primary/1" vertical>
-                {#snippet children({gradient})}
-                  <Area line={{class: "stroke-primary"}} fill={gradient} />
-                {/snippet}
-              </LinearGradient>
-            </ChartClipPath>
-          {/key}
-        {/snippet}
-      </AreaChart>
-    {:else}
-      <div class="flex items-center justify-center h-full text-surface-500">
-        Insufficient data to calculate rate
+    <!-- The inner absolute box gives the chart a definite size to fill. -->
+    <div class="relative flex-1 min-h-[180px]">
+      <div class="absolute inset-0">
+        {#if rateData.length > 0}
+          <AreaChart
+            data={rateData}
+            x="date"
+            y={(v) => Number(v.value)}
+            yNice={true}
+            padding={{left: 50, bottom: 50, top: 5}}
+            props={{
+              xAxis: {
+                label: "Timestamp",
+              },
+              yAxis: {
+                label: yAxisLabel,
+                format: (v) => config.yAxisFormatter ? config.yAxisFormatter(String(v)) : formatLargeNumber(v, 0),
+                ticks: yTicks,
+              },
+              highlight: {points: {r: 3, class: "stroke-2 stroke-surface-100"}}
+            }}
+          >
+            {#snippet tooltip({context})}
+              <Tooltip.Root>
+                <Tooltip.Item
+                  label="Date"
+                  value={context.tooltip.data?.date}
+                  format={formatChartDate}
+                />
+                <Tooltip.Item
+                  label={yAxisLabel}
+                  value={context.tooltip.data?.value}
+                  format={config.tooltipValueFormatter ?? ((v) => v)}
+                />
+              </Tooltip.Root>
+            {/snippet}
+            {#snippet marks()}
+              {#key `${rateData?.[0]?.date}-${rateData?.[rateData.length-1]?.date}-${rateData.length}-${rateUnit}`}
+                <ChartClipPath
+                  initialWidth={0}
+                  motion={{
+                    width: {type: "tween", duration: 1000, easing: cubicInOut},
+                  }}
+                >
+                  <LinearGradient class="from-primary/50 to-primary/1" vertical>
+                    {#snippet children({gradient})}
+                      <Area line={{class: "stroke-primary"}} fill={gradient} />
+                    {/snippet}
+                  </LinearGradient>
+                </ChartClipPath>
+              {/key}
+            {/snippet}
+          </AreaChart>
+        {:else}
+          <div class="flex items-center justify-center h-full text-surface-500">
+            Insufficient data to calculate rate
+          </div>
+        {/if}
       </div>
-    {/if}
+    </div>
   </div>
 </section>
