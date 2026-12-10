@@ -5,9 +5,10 @@ import {buildStreamingTasks} from "#lib/loaders/createStreamingLoader.ts";
 import {loadAggregateMetric} from "#lib/loaders/loadAggregateMetric.ts";
 import {loadAggregateSupplyMetric} from "#lib/loaders/loadAggregateSupplyMetrics.ts";
 import {loadStaticMetric} from "#lib/loaders/loadStaticMetric.ts";
-import {loadRateSource} from "#lib/loaders/loadRateSource.ts";
+import {loadRateBaselines} from "#lib/loaders/loadRateBaselines.ts";
 import {getLaunchTime} from "#lib/server/launchTime.ts";
-import type {RateSource} from "#lib/utils/rateCalculation.ts";
+import type {ChartDataPoint} from "#lib/schemas/charts.ts";
+import {IntervalMap, isValidTimeInterval, TIME_SCALE_MS} from "#lib/utils/time.ts";
 
 export const load: PageServerLoad = async (event) => {
   event.depends('data:tokenomic-details');
@@ -30,24 +31,28 @@ export const load: PageServerLoad = async (event) => {
     return loadAggregateMetric(config.id, config.type, asOf);
   });
 
-  // Rate charts are derived from their source metric's promise (the metric is not requested
-  // again). The trailing and all-time charts of one metric share a single rate source.
-  const rateSources: Record<string, Promise<ChartResult<RateSource>>> = {};
-  const rateCharts = rateConfigs.reduce(
-    (acc, config) => {
-      const sourcePromise = charts[config.sourceMetricId];
-      if (sourcePromise) {
-        rateSources[config.sourceMetricId] ??= loadRateSource(
-          event, sourcePromise, config.sourceMetricId, config.type, asOf
-        );
-        acc[config.id] = rateSources[config.sourceMetricId];
-      }
-      return acc;
-    },
-    {} as Record<string, Promise<ChartResult<RateSource>>>
-  );
+  // Exact window starts for the trailing burn-rate charts, one set per source metric. The
+  // rate charts themselves are built in the browser from the metric already sent in `charts`,
+  // so each burn history is streamed once.
+  const rateBaselines: Record<string, Promise<ChartDataPoint[]>> = {};
+  for (const config of rateConfigs) {
+    const sourcePromise = charts[config.sourceMetricId];
+    if (sourcePromise && config.rateMode === 'trailing') {
+      rateBaselines[config.sourceMetricId] ??= loadRateBaselines(
+        event, sourcePromise, config.sourceMetricId, config.type, asOf
+      );
+    }
+  }
+
+  // The request the rate charts' source metrics came from: the end of the range and the
+  // bucket size. The browser needs both to date each sample at the end of its bucket.
+  const interval = event.url.searchParams.get("interval");
+  const rateRange = {
+    asOfMs: asOf.getTime(),
+    bucketMs: isValidTimeInterval(interval) ? TIME_SCALE_MS[IntervalMap[interval]] : null,
+  };
 
   const launchTime = getLaunchTime();
 
-  return {charts, rateCharts, launchTime};
+  return {charts, rateBaselines, rateRange, launchTime};
 };

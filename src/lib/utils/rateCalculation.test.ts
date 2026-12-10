@@ -4,6 +4,8 @@ import {
   calculateRates,
   calculateAllTimeAverageRates,
   toBucketEndSamples,
+  toRateSource,
+  newestWindowStarts,
   latestValueAt,
   MIN_ELAPSED_MS,
   MS_PER_UNIT,
@@ -136,10 +138,13 @@ const HOUR = 60 * MINUTE;
 // What the API returns for a total that rises by 1 every minute, sampled once a minute:
 // one row per bucket, dated at the bucket's START, holding the highest sample in the bucket.
 // Only samples in [fromMs, asOfMs) are read, so the newest bucket is partly filled.
-function apiRows(bucketMs: number, fromMs: number, asOfMs: number): ChartDataPoint[] {
+// `scrapeOffsetMs` is when in each minute the sample is taken.
+function apiRows(bucketMs: number, fromMs: number, asOfMs: number, scrapeOffsetMs = 0): ChartDataPoint[] {
   const rows = new Map<number, number>();
-  for (let t = Math.ceil(fromMs / MINUTE) * MINUTE; t < asOfMs; t += MINUTE) {
-    rows.set(Math.floor(t / bucketMs) * bucketMs, t / MINUTE);
+  for (let minute = Math.floor(fromMs / MINUTE) * MINUTE; minute < asOfMs; minute += MINUTE) {
+    const t = minute + scrapeOffsetMs;
+    if (t < fromMs || t >= asOfMs) continue;
+    rows.set(Math.floor(t / bucketMs) * bucketMs, minute / MINUTE);
   }
   return [...rows.entries()]
     .sort(([a], [b]) => b - a)
@@ -152,8 +157,8 @@ function apiRows(bucketMs: number, fromMs: number, asOfMs: number): ChartDataPoi
 }
 
 // The exact total at `at` for the same series: the last sample before it.
-function exactValueAt(at: number): ChartDataPoint {
-  const rows = apiRows(HOUR, at - HOUR, at);
+function exactValueAt(at: number, scrapeOffsetMs = 0): ChartDataPoint {
+  const rows = apiRows(HOUR, at - HOUR, at, scrapeOffsetMs);
   return latestValueAt(rows, new Date(at))!;
 }
 
@@ -234,6 +239,83 @@ describe('trailing rates from bucketed API data', () => {
     // 16:35 minus a day falls 4h35 into a bucket, so the window reaches back to that bucket's start.
     expect(Number(out[0].value)).toBe(DAY_BURN + 4 * 60 + 35);
     expect(new Set(out.slice(1).map((p) => p.value))).toEqual(new Set([String(DAY_BURN)]));
+  });
+});
+
+describe('newestWindowStarts', () => {
+  it('counts back from the newest sample, one start per unit', () => {
+    const samples = pts(['2026-01-03T16:35:00Z', '30'], ['2026-01-03T12:00:00Z', '20']);
+    expect(newestWindowStarts(samples, ['per_day', 'per_week']).map((d) => d.toISOString())).toEqual([
+      '2026-01-02T16:35:00.000Z',
+      '2025-12-27T16:35:00.000Z',
+    ]);
+  });
+
+  it('skips a newest sample that calculateRates will drop', () => {
+    const samples = pts(['2026-01-03T16:35:00Z', '0'], ['2026-01-03T12:00:00Z', '20']);
+    expect(newestWindowStarts(samples, ['per_day']).map((d) => d.toISOString())).toEqual([
+      '2026-01-02T12:00:00.000Z',
+    ]);
+  });
+
+  it('returns [] without samples', () => {
+    expect(newestWindowStarts([], ['per_day'])).toEqual([]);
+  });
+});
+
+describe('newest point just after a bucket edge', () => {
+  // The request arrives at 12:00:15. Samples are taken 30 seconds into each minute, so the
+  // bucket that opened at 12:00 holds none yet and the newest sample is the previous
+  // bucket's, ending at 12:00:00.
+  const asOf = new Date('2026-03-10T12:00:15Z').getTime();
+  const SCRAPE = 30_000;
+  const edge = new Date('2026-03-10T12:00:00Z').getTime();
+  const samples = toBucketEndSamples(
+    apiRows(12 * HOUR, asOf - 90 * 24 * HOUR, asOf, SCRAPE), 12 * HOUR, asOf
+  );
+
+  it('dates the newest sample at the bucket edge, not at asOf', () => {
+    expect(samples[0].date.getTime()).toBe(edge);
+  });
+
+  it('is exact for the month when the anchor follows the newest sample', () => {
+    const [start] = newestWindowStarts(samples, ['per_month']);
+    expect(start.getTime()).toBe(Math.trunc(edge - MS_PER_UNIT.per_month));
+    const out = calculateRates(samples, 'per_month', [exactValueAt(start.getTime(), SCRAPE)]);
+    expect(out[0].date.getTime()).toBe(edge);
+    // 30.44 days of one-per-minute burn: 43,833.6 minutes, 43,834 samples in the window.
+    expect(out[0].value).toBe('43834');
+  });
+
+  it('cannot use an anchor counted back from asOf: it is later than the window start', () => {
+    const late = exactValueAt(asOf - MS_PER_UNIT.per_month, SCRAPE);
+    const out = calculateRates(samples, 'per_month', [late]);
+    // Falls back to the bucket edge before the window start: 61 buckets, 30.5 days.
+    expect(out[0].value).toBe(String(30.5 * 24 * 60));
+  });
+});
+
+describe('toRateSource', () => {
+  const asOf = new Date('2026-01-03T16:35:00Z').getTime();
+  const metric = { data: pts(['2026-01-03T12:00:00Z', '30'], ['2026-01-03T06:00:00Z', '20']), error: null };
+
+  it('dates the samples at their bucket ends and carries the anchors', () => {
+    const anchors = pts(['2026-01-02T16:35:00Z', '5']);
+    const out = toRateSource(metric, anchors, 6 * HOUR, asOf);
+    expect(out.error).toBeNull();
+    expect(out.data!.samples.map((p) => p.date.toISOString())).toEqual([
+      '2026-01-03T16:35:00.000Z',
+      '2026-01-03T12:00:00.000Z',
+    ]);
+    expect(out.data!.anchors).toBe(anchors);
+  });
+
+  it('passes a failed metric through', () => {
+    expect(toRateSource({ data: null, error: 'boom' }, [], 6 * HOUR, asOf)).toEqual({ data: null, error: 'boom' });
+  });
+
+  it('leaves the samples as they are without a bucket size', () => {
+    expect(toRateSource(metric, [], null, asOf).data!.samples).toBe(metric.data);
   });
 });
 

@@ -3,6 +3,7 @@
   import {useAutoRefresh} from "#lib/utils/useAutoRefresh.svelte.ts";
   import ChartCardAsync from "#lib/components/ChartCardAsync.svelte";
   import {configs, rateConfigs} from "./config";
+  import {toRateSource, type RateSource} from "#lib/utils/rateCalculation.ts";
 
   let {data}: PageProps = $props();
 
@@ -19,6 +20,24 @@
     )
   );
 
+  // Each rate chart's source, built from the metric already loaded for its cumulative chart.
+  // A trailing chart also waits for its exact window starts; an all-time chart does not use
+  // them, so it is ready as soon as the metric is. Everything a source combines comes from
+  // the same load, so a refresh replaces it in one step.
+  const rateSources = $derived.by(() => {
+    const {asOfMs, bucketMs} = data.rateRange;
+    const sources: Record<string, Promise<ChartResult<RateSource>>> = {};
+    for (const config of rateConfigs) {
+      const metric = data.charts[config.sourceMetricId];
+      if (!metric) continue;
+      const baselines = config.rateMode === 'trailing' ? data.rateBaselines[config.sourceMetricId] : undefined;
+      sources[config.id] = Promise.all([metric, baselines ?? []]).then(
+        ([result, anchors]) => toRateSource(result, anchors, bucketMs, asOfMs)
+      );
+    }
+    return sources;
+  });
+
   useAutoRefresh({key: 'data:tokenomic-details'});
 </script>
 
@@ -29,7 +48,7 @@
       <!-- Insert rate charts configured to appear after this chart -->
       {#if rateChartsByInsertAfter[config.id]}
         {#each rateChartsByInsertAfter[config.id] as rateConfig (rateConfig.id)}
-          <ChartCardAsync config={rateConfig} promise={data.rateCharts[rateConfig.id]} launchTime={data.launchTime} />
+          <ChartCardAsync config={rateConfig} promise={rateSources[rateConfig.id]} launchTime={data.launchTime} />
         {/each}
       {/if}
     {/each}

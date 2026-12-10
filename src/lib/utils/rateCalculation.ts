@@ -109,6 +109,42 @@ export function latestValueAt(samples: ChartDataPoint[], at: Date): ChartDataPoi
 }
 
 /**
+ * Builds a rate chart's source from its cumulative metric as loaded for a chart.
+ *
+ * `bucketMs` and `asOfMs` describe the request the metric came from: the bucket size and the
+ * end of the requested range. A failed metric passes its error through. Without a bucket
+ * size (the interval was invalid, so the metric failed too) the samples are left as they are.
+ */
+export function toRateSource(
+  metric: ChartResult<ChartDataPoint[]>,
+  anchors: ChartDataPoint[],
+  bucketMs: number | null,
+  asOfMs: number
+): ChartResult<RateSource> {
+  if (metric.data === null) {
+    return {data: null, error: metric.error};
+  }
+  const samples = bucketMs === null ? metric.data : toBucketEndSamples(metric.data, bucketMs, asOfMs);
+  return {data: {samples, anchors}, error: null};
+}
+
+/**
+ * Where the trailing window of the newest plotted point starts, for each unit.
+ *
+ * The newest plotted point is the newest sample that survives dropNonMonotonicSamples. It is
+ * usually dated at the end of the requested range, but not always: just after a bucket edge
+ * the new bucket may hold no sample yet, and the newest sample is then the previous bucket's
+ * end. Anchors must be loaded for these instants, or calculateRates cannot use them.
+ */
+export function newestWindowStarts(samples: ChartDataPoint[], units: RateUnit[]): Date[] {
+  const newest = dropNonMonotonicSamples(samples)[0];
+  if (newest === undefined) {
+    return [];
+  }
+  return units.map((unit) => new Date(newest.date.getTime() - MS_PER_UNIT[unit]));
+}
+
+/**
  * Drop bad/missing samples from a monotonically non-decreasing cumulative counter.
  * Input/output are sorted DESC by date (newest first). Walking oldest->newest,
  * any point that falls below the running maximum (a decrease, including a drop to 0
@@ -151,7 +187,8 @@ export function dropNonMonotonicSamples(data: ChartDataPoint[]): ChartDataPoint[
  * The window start is the first known value at or before `t - window`. When no sample sits
  * exactly there, the window is longer than the unit by up to one sample spacing. `anchors`
  * close that gap where it matters most: the newest sample is dated "now", so its window
- * start never falls on a sample, and an anchor at exactly `now - window` makes it exact.
+ * start never falls on a sample, and an anchor at exactly `now - window` makes it exact
+ * (see newestWindowStarts). An anchor later than the window start is not used for it.
  *
  * @param data - Cumulative ChartDataPoint[] sorted by date DESC
  * @param rateUnit - The target rate unit (determines window size)
