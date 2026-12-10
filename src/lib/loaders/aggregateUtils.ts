@@ -1,4 +1,4 @@
-import {ALLOWED_INTERVALS, getIntervalStartDate, IntervalMap, isValidTimeInterval} from "$lib/utils/time";
+import {ALLOWED_INTERVALS, getIntervalStartDate, IntervalMap, isValidTimeInterval} from "#lib/utils/time.ts";
 import {error} from "@sveltejs/kit";
 
 /**

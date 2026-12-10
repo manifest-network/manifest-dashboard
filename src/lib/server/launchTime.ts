@@ -1,4 +1,4 @@
-import {LAUNCH_DATE} from "$env/static/private";
+import {LAUNCH_DATE} from "$app/env/private";
 
 let cached: number | undefined;
 
@@ -7,13 +7,13 @@ let cached: number | undefined;
  *
  * Call this **lazily** (at request time), never at module scope: SvelteKit's build
  * `analyse` step imports server modules and runs their top-level code with an inlined
- * (possibly empty) `$env/static/private`, so a module-scope call here would throw during
+ * (possibly empty) `$app/env/private`, so a module-scope call here would throw during
  * `vite build`. Invoked from within request handling (loaders / schema preprocessing),
  * the throw only fires at runtime.
  *
  * The parsed value is memoized. Throws on a malformed value so a misconfigured runtime
  * fails fast (clear 500) instead of silently breaking the offset / pre-launch logic.
- * Server-only (reads `$env/static/private`).
+ * Server-only (reads `$app/env/private`).
  */
 export function getLaunchTime(): number {
   if (cached !== undefined) {

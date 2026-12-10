@@ -1,5 +1,5 @@
 import {createDataLoader} from "./createDataLoader";
-import {network} from "$lib/config/network";
+import {network} from "#lib/config/network.ts";
 
 export function loadAggregateMetric(id: string, type: ChartType) {
   return createDataLoader(id,'/rpc/get_agg_metric', new URLSearchParams({

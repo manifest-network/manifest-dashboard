@@ -1,8 +1,8 @@
 import type {PageServerLoad} from "./$types";
 import {configs} from "./config";
-import {buildStreamingTasks} from "$lib/loaders/createStreamingLoader";
-import {loadAggregateMetric} from "$lib/loaders/loadAggregateMetric";
-import {loadCumsumMetric} from "$lib/loaders/loadCumsumMetric";
+import {buildStreamingTasks} from "#lib/loaders/createStreamingLoader.ts";
+import {loadAggregateMetric} from "#lib/loaders/loadAggregateMetric.ts";
+import {loadCumsumMetric} from "#lib/loaders/loadCumsumMetric.ts";
 
 export const load: PageServerLoad = async (event) => {
   event.depends('data:decentralized-website-details');

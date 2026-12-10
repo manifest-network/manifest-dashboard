@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { dropNonMonotonicSamples, calculateRates, calculateAllTimeAverageRates, MIN_ELAPSED_MS } from './rateCalculation';
-import type { ChartDataPoint } from '$lib/schemas/charts';
+import type { ChartDataPoint } from '#lib/schemas/charts.ts';
 
 // Build a DESC-sorted (newest first) ChartDataPoint[] from [iso, value] rows.
 function pts(...rows: Array<[string, string]>): ChartDataPoint[] {

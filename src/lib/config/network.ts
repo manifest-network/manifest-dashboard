@@ -1,4 +1,4 @@
-import {NETWORK} from "$env/static/private";
+import {NETWORK} from "$app/env/private";
 
 const VALID_NETWORKS: NetworkType[] = ["mainnet", "testnet"];
 const DEFAULT_NETWORK: NetworkType = "testnet";

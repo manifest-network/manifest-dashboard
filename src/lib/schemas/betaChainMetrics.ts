@@ -1,6 +1,6 @@
-import {AllMetricRecordArraySchema, makePreprocessedMetricRecordSchema} from "$lib/schemas/metricRecord";
+import {AllMetricRecordArraySchema, makePreprocessedMetricRecordSchema} from "#lib/schemas/metricRecord.ts";
 import {z} from "zod/v4";
-import {bigNumberLike} from "$lib/schemas/common";
+import {bigNumberLike} from "#lib/schemas/common.ts";
 
 // Metrics common to the Manifest Ledger testnet and mainnet.
 export const BetaChainMetricSchema = z.object({

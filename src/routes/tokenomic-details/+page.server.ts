@@ -1,12 +1,12 @@
 import {error} from "@sveltejs/kit";
 import type {PageServerLoad} from "./$types";
-import type {ChartDataPoint} from "$lib/schemas/charts";
+import type {ChartDataPoint} from "#lib/schemas/charts.ts";
 import {configs, rateConfigs} from "./config";
-import {buildStreamingTasks} from "$lib/loaders/createStreamingLoader";
-import {loadAggregateMetric} from "$lib/loaders/loadAggregateMetric";
-import {loadAggregateSupplyMetric} from "$lib/loaders/loadAggregateSupplyMetrics";
-import {loadStaticMetric} from "$lib/loaders/loadStaticMetric";
-import {getLaunchTime} from "$lib/server/launchTime";
+import {buildStreamingTasks} from "#lib/loaders/createStreamingLoader.ts";
+import {loadAggregateMetric} from "#lib/loaders/loadAggregateMetric.ts";
+import {loadAggregateSupplyMetric} from "#lib/loaders/loadAggregateSupplyMetrics.ts";
+import {loadStaticMetric} from "#lib/loaders/loadStaticMetric.ts";
+import {getLaunchTime} from "#lib/server/launchTime.ts";
 
 export const load: PageServerLoad = async (event) => {
   event.depends('data:tokenomic-details');

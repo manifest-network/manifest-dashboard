@@ -1,6 +1,6 @@
 import {z} from "zod/v4";
-import {bigNumberLike} from "$lib/schemas/common";
-import {AllMetricRecordArraySchema} from "$lib/schemas/metricRecord";
+import {bigNumberLike} from "#lib/schemas/common.ts";
+import {AllMetricRecordArraySchema} from "#lib/schemas/metricRecord.ts";
 
 export const CumsumMetricSchema = z.object({
   web_requests: bigNumberLike.default("0"),

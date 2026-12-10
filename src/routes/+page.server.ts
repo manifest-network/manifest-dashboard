@@ -1,11 +1,11 @@
 import type {PageServerLoad} from "./$types";
-import {createStreamingLoader} from "$lib/loaders/createStreamingLoader";
-import {loadWorldMapData} from "$lib/loaders/loadWorldMapData";
-import {loadLatestMetric} from "$lib/loaders/loadLatestMetric";
-import {loadLatestChainMetric} from "$lib/loaders/loadLatestChainMetric";
-import {loadLatestCumsumMetric} from "$lib/loaders/loadLatestCumsumMetrics";
-import {loadLatestTokenomicMetric} from "$lib/loaders/loadLatestTokenomicMetrics";
-import {network} from "$lib/config/network";
+import {createStreamingLoader} from "#lib/loaders/createStreamingLoader.ts";
+import {loadWorldMapData} from "#lib/loaders/loadWorldMapData.ts";
+import {loadLatestMetric} from "#lib/loaders/loadLatestMetric.ts";
+import {loadLatestChainMetric} from "#lib/loaders/loadLatestChainMetric.ts";
+import {loadLatestCumsumMetric} from "#lib/loaders/loadLatestCumsumMetrics.ts";
+import {loadLatestTokenomicMetric} from "#lib/loaders/loadLatestTokenomicMetrics.ts";
+import {network} from "#lib/config/network.ts";
 
 export const load: PageServerLoad = async (event) => {
   event.depends('data:dashboard');

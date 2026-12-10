@@ -1,7 +1,9 @@
-import {BigNumber} from "bignumber.js";
+import {BigNumber} from "#lib/utils/bignumber.ts";
 import {LRUCache} from "lru-cache";
 
-export function formatNumber(num: bigint | number): string {
+export function formatNumber(num: bigint | number | string): string {
+  // Metric values arrive from the API as strings (or "N/A") and are shown as-is.
+  if (typeof num === 'string') return num;
   if (typeof num === 'bigint') {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   }

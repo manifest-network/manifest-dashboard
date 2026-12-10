@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type {ChartDataPoint} from "$lib/schemas/charts";
+  import type {ChartDataPoint} from "#lib/schemas/charts.ts";
   import {AreaChart, LinearGradient, Area, ChartClipPath, Tooltip} from "layerchart";
-  import {formatLargeNumber, formatBaseDenom, formatChartDate} from "$lib/utils/format";
+  import {formatLargeNumber, formatBaseDenom, formatChartDate} from "#lib/utils/format.ts";
   import {cubicInOut} from "svelte/easing";
   import {page} from "$app/state";
   import {goto} from "$app/navigation";
-  import {calculateRates, calculateAllTimeAverageRates, calculateAverage, RATE_UNIT_LABELS, RATE_UNITS_BY_TIMESPAN, isValidRateUnit, isValidTimeSpan} from "$lib/utils/rateCalculation";
+  import {calculateRates, calculateAllTimeAverageRates, calculateAverage, RATE_UNIT_LABELS, RATE_UNITS_BY_TIMESPAN, isValidRateUnit, isValidTimeSpan} from "#lib/utils/rateCalculation.ts";
 
   const {config, data, launchTime}: {config: RateChartConfig; data: ChartDataPoint[]; launchTime?: number} = $props();
 
@@ -53,6 +53,10 @@
     }
   });
 
+  // LayerChart widens an all-zero value domain to [0, 1]. A single tick avoids a column of
+  // axis labels that all format to the same "0".
+  const yTicks = $derived(rateData.every((d) => Number(d.value) === 0) ? [0] : undefined);
+
   // Format rate unit label for title (e.g., "Per Day" -> "day")
   const unitLabel = $derived(RATE_UNIT_LABELS[rateUnit].replace('Per ', '').toLowerCase());
 
@@ -89,11 +93,11 @@
   function onRateUnitChange(event: Event) {
     const select = event.target as HTMLSelectElement;
     const newUnit = select.value as RateUnit;
-    const params = new URLSearchParams(page.url.searchParams);
+    const params = new URLSearchParams(page.url.search);
     params.set(urlParamName, newUnit);
     goto(`${page.url.pathname}?${params.toString()}`, {
-      keepFocus: true,
-      replaceState: true
+      reset: false,
+      replace: true
     });
   }
 </script>
@@ -132,6 +136,7 @@
           yAxis: {
             label: yAxisLabel,
             format: (v) => config.yAxisFormatter ? config.yAxisFormatter(String(v)) : formatLargeNumber(v, 0),
+            ticks: yTicks,
           },
           highlight: {points: {r: 3, class: "stroke-2 stroke-surface-100"}}
         }}

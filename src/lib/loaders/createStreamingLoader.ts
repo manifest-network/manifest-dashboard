@@ -1,5 +1,5 @@
 import type {RequestEvent} from "@sveltejs/kit";
-import type {ChartDataPoint} from "$lib/schemas/charts";
+import type {ChartDataPoint} from "#lib/schemas/charts.ts";
 
 /**
  * Extracts a human-readable error message from an unknown error.

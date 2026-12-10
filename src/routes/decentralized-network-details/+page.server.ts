@@ -1,8 +1,8 @@
 import type {PageServerLoad} from "./$types";
 import {configs} from "./config";
-import {buildStreamingTasks, createStreamingLoader} from "$lib/loaders/createStreamingLoader";
-import {loadAggregateMetric} from "$lib/loaders/loadAggregateMetric";
-import {loadWorldMapData} from "$lib/loaders/loadWorldMapData";
+import {buildStreamingTasks, createStreamingLoader} from "#lib/loaders/createStreamingLoader.ts";
+import {loadAggregateMetric} from "#lib/loaders/loadAggregateMetric.ts";
+import {loadWorldMapData} from "#lib/loaders/loadWorldMapData.ts";
 
 export const load: PageServerLoad = async (event) => {
   event.depends('data:decentralized-network-details');

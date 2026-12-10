@@ -1,8 +1,8 @@
 <script lang="ts">
   import '../app.css';
-  import {theme} from '$lib/stores/theme.svelte';
+  import {theme} from '#lib/stores/theme.svelte.ts';
   import {AppBar, Progress} from '@skeletonlabs/skeleton-svelte';
-  import TimeIntervalSegment from "$lib/components/TimeIntervalSegment.svelte";
+  import TimeIntervalSegment from "#lib/components/TimeIntervalSegment.svelte";
   import {page, navigating} from "$app/state";
 
   // Initialize theme on client mount

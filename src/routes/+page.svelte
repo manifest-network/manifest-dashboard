@@ -1,26 +1,26 @@
 <script lang="ts">
   import type {PageProps} from "./$types";
-  import type {PartialCommonMetric} from "$lib/schemas/commonMetrics";
-  import type {PartialBetaChainMetric} from "$lib/schemas/betaChainMetrics";
-  import type {PartialCumsumMetric} from "$lib/schemas/cumsumMetrics";
-  import type {PartialTokenomicMetric} from "$lib/schemas/tokenomicMetrics";
-  import type {GeoRecordArray} from "$lib/schemas/geo";
-  import {BigNumber} from "bignumber.js";
-  import {useAutoRefresh} from "$lib/utils/useAutoRefresh.svelte";
-  import {useStreamingData} from "$lib/utils/useStreamingData.svelte";
-  import TokenomicsCard from "$lib/components/TokenomicsCard.svelte";
-  import DecentralizedNetworkCard from "$lib/components/DecentralizedNetworkCard.svelte";
-  import BlockchainCard from "$lib/components/BlockchainCard.svelte";
-  import DecentralizedWebHosting from "$lib/components/DecentralizedWebHosting.svelte";
-  import KubeCard from "$lib/components/KubeCard.svelte";
-  import ObjectStorageCard from "$lib/components/ObjectStorageCard.svelte";
+  import type {PartialCommonMetric} from "#lib/schemas/commonMetrics.ts";
+  import type {PartialBetaChainMetric} from "#lib/schemas/betaChainMetrics.ts";
+  import type {PartialCumsumMetric} from "#lib/schemas/cumsumMetrics.ts";
+  import type {PartialTokenomicMetric} from "#lib/schemas/tokenomicMetrics.ts";
+  import type {GeoRecordArray} from "#lib/schemas/geo.ts";
+  import {BigNumber} from "#lib/utils/bignumber.ts";
+  import {useAutoRefresh} from "#lib/utils/useAutoRefresh.svelte.ts";
+  import {useStreamingData} from "#lib/utils/useStreamingData.svelte.ts";
+  import TokenomicsCard from "#lib/components/TokenomicsCard.svelte";
+  import DecentralizedNetworkCard from "#lib/components/DecentralizedNetworkCard.svelte";
+  import BlockchainCard from "#lib/components/BlockchainCard.svelte";
+  import DecentralizedWebHosting from "#lib/components/DecentralizedWebHosting.svelte";
+  import KubeCard from "#lib/components/KubeCard.svelte";
+  import ObjectStorageCard from "#lib/components/ObjectStorageCard.svelte";
   // Hidden: AI (GPU) panel — see the commented-out card block below.
-  // import GpuCard from "$lib/components/GpuCard.svelte";
-  import WebServiceCard from "$lib/components/WebServiceCard.svelte";
-  import NetworkCard from "$lib/components/NetworkCard.svelte";
-  import ErrorCard from "$lib/components/ErrorCard.svelte";
-  import CardSkeleton from "$lib/components/CardSkeleton.svelte";
-  import Section from "$lib/components/Section.svelte";
+  // import GpuCard from "#lib/components/GpuCard.svelte";
+  import WebServiceCard from "#lib/components/WebServiceCard.svelte";
+  import NetworkCard from "#lib/components/NetworkCard.svelte";
+  import ErrorCard from "#lib/components/ErrorCard.svelte";
+  import CardSkeleton from "#lib/components/CardSkeleton.svelte";
+  import Section from "#lib/components/Section.svelte";
 
   const {data}: PageProps = $props();
 

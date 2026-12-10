@@ -37,7 +37,7 @@ bun run gen-robots
 
 ### Tech Stack
 
-- **Framework:** SvelteKit with TypeScript
+- **Framework:** SvelteKit 3 with TypeScript (configured through `sveltekit({...})` in `vite.config.ts`; there is no `svelte.config.js`)
 - **Styling:** Tailwind CSS 4.1 + Skeleton UI components
 - **Charts:** LayerChart + D3.js for data visualization
 - **Package Manager:** Bun
@@ -179,12 +179,14 @@ The `loadStaticMetric()` loader generates time-series data points at the same in
 ## Building & Deployment
 
 - **Build Output:** Creates optimized bundle in `build/` directory
-- **Docker:** Multi-stage Dockerfile provided. Requires `.env` file with `VITE_RPC_PROXY_TARGET`
+- **Docker:** Multi-stage Dockerfile provided. Requires `.env` file with `VITE_RPC_PROXY_TARGET`. The image needs Bun >= 1.4: the Vite 8 / SvelteKit 3 build does not complete on older Bun runtimes
 - **SEO:** Sitemap and robots.txt are auto-generated during build (scripts: `generate_sitemap.js`, `generate_robots.js`)
 - **Production Server:** Use `node build` with environment variables set
 
 ## Common File Patterns
 
 - **Route files:** Named `+page.server.ts` (server load) and `+page.svelte` (UI component)
-- **SvelteKit special files:** `$types` auto-generated type definitions, `$env/static/private` for env vars
-- **Imports:** Use `$lib` alias for imports from `src/lib/`
+- **SvelteKit special files:** `$types` auto-generated type definitions
+- **Env vars:** Declare them in `src/env.ts` (`defineEnvVars`) and import from `$app/env/private`. `NETWORK` and `LAUNCH_DATE` are `static`, so they are inlined at build time
+- **Imports:** Use the `#lib` alias for imports from `src/lib/`, with the file extension (`#lib/utils/format.ts`, `#lib/components/Card.svelte`). It is a Node subpath import declared under `imports` in `package.json`; SvelteKit 3 removed `$lib`
+- **BigNumber:** Import it from `#lib/utils/bignumber.ts`, not from `bignumber.js` directly. That module turns off bignumber.js 11's strict mode so invalid input (e.g. `"N/A"`) yields NaN instead of throwing

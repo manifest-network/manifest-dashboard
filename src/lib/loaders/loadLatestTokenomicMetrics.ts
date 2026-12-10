@@ -1,5 +1,5 @@
-import {createSingleLoader} from "$lib/loaders/createDataLoader";
-import {TokenomicMetricsByKeySchema} from "$lib/schemas/tokenomicMetrics";
+import {createSingleLoader} from "#lib/loaders/createDataLoader.ts";
+import {TokenomicMetricsByKeySchema} from "#lib/schemas/tokenomicMetrics.ts";
 
 export function loadLatestTokenomicMetric(network: NetworkType) {
   const params = new URLSearchParams({"p_schema": network});

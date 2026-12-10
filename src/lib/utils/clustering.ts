@@ -1,5 +1,5 @@
 import { quadtree } from 'd3-quadtree';
-import type {GeoRecord} from "$lib/schemas/geo";
+import type {GeoRecord} from "#lib/schemas/geo.ts";
 
 interface ClusterPoint {
   latitude: number;

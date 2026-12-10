@@ -8,7 +8,6 @@
 @import '../manifest.css';
 
 @import '@skeletonlabs/skeleton-svelte';
-@import '@layerstack/tailwind/core.css';
 
 @source '../node_modules/layerchart/dist';
 
@@ -18,6 +17,8 @@
   --color-surface-200: var(--color-surface-200);
   --color-surface-300: var(--color-surface-300);
   --color-surface-content: var(--color-primary-50);
+  /* Previously supplied by @layerstack/tailwind, which LayerChart no longer depends on. */
+  --color-primary-content: color-mix(in oklab, var(--color-primary) 50%, black);
 }
 svg text { fill: var(--text-primary); stroke: var(--text-primary); stroke-width: 0.5; paint-order: fill; }
 

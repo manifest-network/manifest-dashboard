@@ -1,5 +1,5 @@
 import {z} from "zod/v4";
-import {BigNumber} from "bignumber.js";
+import {BigNumber} from "#lib/utils/bignumber.ts";
 
 // Runtime validation the value can be represented as a BigNumber
 // Return a string representation of the number (POJO).

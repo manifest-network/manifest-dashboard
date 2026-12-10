@@ -2,7 +2,7 @@
   import {Switch, Tooltip, Portal} from '@skeletonlabs/skeleton-svelte';
   import Light from 'carbon-icons-svelte/lib/Light.svelte';
   import AsleepFilled from 'carbon-icons-svelte/lib/AsleepFilled.svelte';
-  import {theme} from '$lib/stores/theme.svelte';
+  import {theme} from '#lib/stores/theme.svelte.ts';
 </script>
 
 {#if theme.initialized}

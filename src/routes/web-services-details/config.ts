@@ -1,4 +1,4 @@
-import {formatLargeNumber} from "$lib/utils/format";
+import {formatLargeNumber} from "#lib/utils/format.ts";
 
 export const configs: ChartConfig[] = [
   {

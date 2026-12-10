@@ -1,7 +1,7 @@
 <script lang="ts" generics="TConfig extends ChartConfig | RateChartConfig">
-  import type {ChartDataPoint} from "$lib/schemas/charts";
+  import type {ChartDataPoint} from "#lib/schemas/charts.ts";
   import type {Snippet} from "svelte";
-  import {useStreamingData} from "$lib/utils/useStreamingData.svelte";
+  import {useStreamingData} from "#lib/utils/useStreamingData.svelte.ts";
   import ChartCard from "./ChartCard.svelte";
   import RateChartCard from "./RateChartCard.svelte";
   import ErrorCard from "./ErrorCard.svelte";

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import {formatLargeNumber, formatNumber} from "$lib/utils/format";
-  import Card from "$lib/components/Card.svelte";
-  import Metric from "$lib/components/Metric.svelte";
+  import {formatLargeNumber, formatNumber} from "#lib/utils/format.ts";
+  import Card from "#lib/components/Card.svelte";
+  import Metric from "#lib/components/Metric.svelte";
 
-  const {totalWebsites, totalRequests} = $props<{
+  const {totalWebsites, totalRequests}: {
     totalWebsites: string
     totalRequests: string
-  }>();
+  } = $props();
 </script>
 
 <Card title="Ghostcloud Deployments" href="/decentralized-website-details?interval=1 year">

@@ -1,13 +1,13 @@
 <script lang="ts">
-  import {formatLargeNumber, formatNumber, formatRoundNumber} from "$lib/utils/format";
-  import Metric from "$lib/components/Metric.svelte";
-  import Card from "$lib/components/Card.svelte";
+  import {formatLargeNumber, formatNumber, formatRoundNumber} from "#lib/utils/format.ts";
+  import Metric from "#lib/components/Metric.svelte";
+  import Card from "#lib/components/Card.svelte";
 
-  const {totalWebServer, totalRequestPerSec, totalRequests} = $props<{
+  const {totalWebServer, totalRequestPerSec, totalRequests}: {
     totalWebServer: string
     totalRequestPerSec: string
     totalRequests: string
-  }>();
+  } = $props();
 </script>
 
 <Card title="RPC Endpoint Mesh" href="/web-services-details?interval=1 year">

@@ -1,6 +1,6 @@
 // This record contains offsets for specific metrics that are used to adjust the values displayed in charts.
 // Any work performed on these metrics BEFORE the mainnet launch date should NOT be counted.
-import {bigNumberLike} from "$lib/schemas/common";
+import {bigNumberLike} from "#lib/schemas/common.ts";
 
 // Offsets from September 21 2025 00:00:00 UTC
 export const METRIC_OFFSETS: Partial<Record<string, string>> = {

@@ -1,14 +1,14 @@
 <script lang="ts">
-  import {formatBinaryUnit, formatLargeNumber} from "$lib/utils/format";
-  import Metric from "$lib/components/Metric.svelte";
-  import Card from "$lib/components/Card.svelte";
+  import {formatBinaryUnit, formatLargeNumber} from "#lib/utils/format.ts";
+  import Metric from "#lib/components/Metric.svelte";
+  import Card from "#lib/components/Card.svelte";
 
-  const {totalIpv4BandwidthSent, totalIpv4BandwidthReceived, totalIpv4PacketSent, totalIpv4PacketReceived} = $props<{
+  const {totalIpv4BandwidthSent, totalIpv4BandwidthReceived, totalIpv4PacketSent, totalIpv4PacketReceived}: {
     totalIpv4BandwidthSent: string,
     totalIpv4BandwidthReceived: string,
     totalIpv4PacketSent: string,
     totalIpv4PacketReceived: string
-  }>();
+  } = $props();
 </script>
 
 <Card title="Network" href="/network-details?interval=1 year">

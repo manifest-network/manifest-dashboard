@@ -1,8 +1,8 @@
 <script lang="ts">
-  const {title, error} = $props<{
+  const {title, error}: {
     title: string
     error: string
-  }>();
+  } = $props();
 </script>
 
 <div class="card p-4 card-preset">
