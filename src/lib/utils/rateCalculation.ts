@@ -58,153 +58,33 @@ export function isValidTimeSpan(span: string | null): span is TimeSpan {
 }
 
 /**
- * The cumulative total behind a burn-rate chart.
- * - `samples`: the bucketed total, newest first, each dated at the end of its bucket
- *   (see toBucketEndSamples).
- * - `anchors`: the total at the exact instant a trailing window starts, for windows whose
- *   start falls between samples. calculateRates uses an anchor only for the window that
- *   starts exactly at its date.
- */
-export interface RateSource {
-  samples: ChartDataPoint[];
-  anchors: ChartDataPoint[];
-}
-
-/**
- * What the server looks up for a trailing chart beyond the bucketed metric.
- * - `observedUntilMs`: how far the newest bucket was actually observed (see observedUntil).
- *   Null when the metric itself failed to load.
- * - `anchors`: see RateSource.
- */
-export interface RateBaselines {
-  observedUntilMs: number | null;
-  anchors: ChartDataPoint[];
-}
-
-export function isRateSource(data: ChartDataPoint[] | RateSource): data is RateSource {
-  return !Array.isArray(data);
-}
-
-// Samples are located to the minute: the API's finest bucket.
-export const SAMPLE_RESOLUTION_MS = 60 * 1000;
-
-/**
- * How far the newest bucket of a bucketed metric was actually observed.
- *
- * A bucket row says nothing about when its last sample was taken. If collection stopped
- * early in the bucket, dating the row at the end of the requested range would present an old
- * total as current, and a trailing window would silently slide past burns it should count.
- *
- * `latestSampleMs` is the start of the minute that last observed the bucket's total (see
- * latestSampleWithValue), or null when that is unknown; the bucket is then assumed to be
- * observed to its end. A one-minute bucket needs no lookup: it is its own last minute.
- */
-export function observedUntil(
-  newestBucketStartMs: number,
-  bucketMs: number,
-  asOfMs: number,
-  latestSampleMs: number | null
-): number {
-  const bucketEndMs = Math.min(newestBucketStartMs + bucketMs, asOfMs);
-  return latestSampleMs === null
-    ? bucketEndMs
-    : Math.min(latestSampleMs + SAMPLE_RESOLUTION_MS, bucketEndMs);
-}
-
-/**
- * Re-dates bucketed samples of a rising total from the start of their bucket to its end.
+ * Prepares a bucketed rising total (e.g. total burned) for the rate charts: keeps the
+ * buckets that had ended by `asOfMs`, the end of the requested range, and dates each at its
+ * END.
  *
  * The API dates each row at the start of its bucket and returns the highest value in the
- * bucket. For a total that only rises, that is the value at the END of the bucket. The
- * newest bucket is usually still filling, so it is dated at `observedUntilMs` instead: the
- * end of the requested range, or earlier if its last sample is older (see observedUntil).
- * With each sample dated where its value belongs, a trailing window spans exactly the
- * selected period whenever that period is a whole number of buckets.
+ * bucket. For a total that only rises, that is the value at the end of the bucket. With each
+ * sample dated where its value belongs, a trailing window spans exactly the selected period
+ * whenever that period is a whole number of buckets (see IntervalMap).
+ *
+ * The newest bucket is usually still filling. Its value belongs to no known instant, and the
+ * start of a window ending "now" falls between samples, so it is left out. The newest rate is
+ * therefore as of the last completed bucket, up to one bucket ago.
  */
-export function toBucketEndSamples(
+export function toCompletedBucketSamples(
   data: ChartDataPoint[],
   bucketMs: number,
-  observedUntilMs: number
+  asOfMs: number
 ): ChartDataPoint[] {
-  return data.map((point) => {
-    const date = new Date(Math.min(point.date.getTime() + bucketMs, observedUntilMs));
-    return {...point, key: date.toISOString(), date};
-  });
-}
-
-/**
- * The value a rising total had at `at`, given the samples from just before it: their highest
- * value, dated `at`. Returns null when there are no samples to read it from.
- */
-export function latestValueAt(samples: ChartDataPoint[], at: Date): ChartDataPoint | null {
-  if (samples.length === 0) {
-    return null;
+  const samples: ChartDataPoint[] = [];
+  for (const point of data) {
+    const endMs = point.date.getTime() + bucketMs;
+    if (endMs <= asOfMs) {
+      const date = new Date(endMs);
+      samples.push({...point, key: date.toISOString(), date});
+    }
   }
-  const value = BigNumber.max(...samples.map((s) => s.value));
-  if (!value.isFinite()) {
-    return null;
-  }
-  return {group: samples[0].group, key: at.toISOString(), value: value.toFixed(), date: at};
-}
-
-/**
- * When a bucket's total was last observed: the date of the newest of its one-minute `rows`
- * (newest first) that holds `total`, the value the bucket itself reports.
- *
- * Not simply the newest row. An exporter that keeps writing zeros through an outage produces
- * recent rows that never saw the total; the bucket still reports it, because it keeps its
- * highest value. Returns null when no row holds the total.
- */
-export function latestSampleWithValue(rows: ChartDataPoint[], total: string): Date | null {
-  const wanted = new BigNumber(total);
-  return rows.find((row) => wanted.isEqualTo(row.value))?.date ?? null;
-}
-
-/**
- * Builds a rate chart's source from its cumulative metric as loaded for a chart.
- *
- * `bucketMs` is the bucket size the metric was requested with and `observedUntilMs` how far
- * its newest usable bucket was observed. A failed metric passes its error through. Without a bucket
- * size (the interval was invalid, so the metric failed too) the samples are left as they are.
- */
-export function toRateSource(
-  metric: ChartResult<ChartDataPoint[]>,
-  anchors: ChartDataPoint[],
-  bucketMs: number | null,
-  observedUntilMs: number
-): ChartResult<RateSource> {
-  if (metric.data === null) {
-    return {data: null, error: metric.error};
-  }
-  // Unusable rows go first, so the newest sample is the newest usable one and
-  // `observedUntilMs`, which describes that sample's bucket, lands on it.
-  const samples = bucketMs === null
-    ? metric.data
-    : toBucketEndSamples(dropNonMonotonicSamples(metric.data), bucketMs, observedUntilMs);
-  return {data: {samples, anchors}, error: null};
-}
-
-// Where a trailing window ending at `endMs` starts. Whole milliseconds, so the date an
-// anchor is loaded for and the date calculateRates looks up are the same number (a
-// 30.44-day month is not a whole number of milliseconds).
-function windowStartMs(endMs: number, rateUnit: RateUnit): number {
-  return Math.trunc(endMs - MS_PER_UNIT[rateUnit]);
-}
-
-/**
- * Where the trailing window of the newest plotted point starts, for each unit.
- *
- * The newest plotted point is the newest sample that survives dropNonMonotonicSamples. It is
- * usually dated at the end of the requested range, but not always: just after a bucket edge
- * the new bucket may hold no sample yet, and collection may have stopped. Anchors must be
- * loaded for exactly these instants, or calculateRates will not use them.
- */
-export function newestWindowStarts(samples: ChartDataPoint[], units: RateUnit[]): Date[] {
-  const newest = dropNonMonotonicSamples(samples)[0];
-  if (newest === undefined) {
-    return [];
-  }
-  return units.map((unit) => new Date(windowStartMs(newest.date.getTime(), unit)));
+  return samples;
 }
 
 /**
@@ -247,66 +127,38 @@ export function dropNonMonotonicSamples(data: ChartDataPoint[]): ChartDataPoint[
  * as i advances to older dates, the required j (window start) can only move
  * forward, never backward.
  *
- * The window start is normally the first sample at or before `t - window`. When no sample
- * sits exactly there, the window is longer than the unit by up to one sample spacing, or
- * more if samples are missing.
- *
- * `anchors` close that gap where it matters most. The newest sample is dated "now", so its
- * window start never falls on a sample; an anchor dated exactly `t - window` supplies the
- * total at that instant (see newestWindowStarts). An anchor is used for that one window
- * only. It is never a fallback for another point or another unit: read as "the sample at
- * or before", an anchor far behind a window would turn a point with no start sample into a
- * rate over a much longer period.
- *
- * An anchor is a separate reading and can be bad in the same way a sample can (an exporter
- * writing zeros through an outage). Anchors that contradict the rest of what is known are
- * ignored, and the sample at or before the window start is used instead (see
- * consistentAnchors). The anchors that are kept also bound that fallback: a sample below a
- * kept anchor that is closer to the window start is not used, and the point is left out.
- * Together these keep a shorter window from ever showing more than a longer one that ends
- * at the same point.
- *
  * @param data - Cumulative ChartDataPoint[] sorted by date DESC
  * @param rateUnit - The target rate unit (determines window size)
- * @param anchors - Cumulative values at exact window starts
  * @returns ChartDataPoint[] with burn rate per time unit
  */
 export function calculateRates(
   data: ChartDataPoint[],
-  rateUnit: RateUnit,
-  anchors: ChartDataPoint[] = []
+  rateUnit: RateUnit
 ): ChartDataPoint[] {
   const clean = dropNonMonotonicSamples(data);
-  const anchorByTime = consistentAnchors(clean, anchors);
+  if (clean.length < 2) {
+    return [];
+  }
+
+  const windowMs = MS_PER_UNIT[rateUnit];
   const rates: ChartDataPoint[] = [];
   // Two-pointer: j tracks the window-start position and only advances forward
   let j = 0;
 
   for (let i = 0; i < clean.length; i++) {
     const current = clean[i];
-    const startMs = windowStartMs(current.date.getTime(), rateUnit);
-    let start = anchorByTime.get(startMs);
-    if (start === undefined) {
-      // Ensure j stays ahead of i (window start must precede the current point)
-      j = Math.max(j, i + 1);
-      // Advance j to the first sample at or before the window start
-      while (j < clean.length && clean[j].date.getTime() > startMs) {
-        j++;
-      }
-      if (j >= clean.length) {
-        // No value at/before the window start — skip
-        continue;
-      }
-      // A kept anchor dated at or before the window start is a lower bound on the total
-      // there. A sample below it is older than the anchor and no longer describes the start
-      // of this window, so the point has no usable start value. The anchor does not stand in
-      // for it: it belongs to another window.
-      if (knownFloorAt(anchorByTime, startMs)?.isGreaterThan(clean[j].value)) {
-        continue;
-      }
-      start = clean[j];
+    const windowStartTime = current.date.getTime() - windowMs;
+    // Ensure j stays ahead of i (window start must precede the current point)
+    j = Math.max(j, i + 1);
+    // Advance j to the first sample at or before the window start
+    while (j < clean.length && clean[j].date.getTime() > windowStartTime) {
+      j++;
     }
-    const valueDiff = new BigNumber(current.value).minus(start.value);
+    if (j >= clean.length) {
+      // No sample at/before the window start — skip
+      continue;
+    }
+    const valueDiff = new BigNumber(current.value).minus(clean[j].value);
     // Defensive clamp; negatives are unreachable after dropNonMonotonicSamples
     const rate = valueDiff.isNegative() ? new BigNumber(0) : valueDiff;
     rates.push({
@@ -318,61 +170,6 @@ export function calculateRates(
   }
 
   return rates;
-}
-
-/**
- * The anchors that fit a total that only rises, keyed by their time.
- *
- * Walking oldest to newest, an anchor is kept when it is not below anything known before
- * it (the usable samples and the anchors already kept) and not above the next usable sample
- * after it. This is dropNonMonotonicSamples' rule, extended to anchors, with one difference:
- * a sample is never dropped because of an anchor.
- *
- * Anchors check each other because the samples alone may say nothing. After a long outage
- * the visible history can start after every anchor, and then only an earlier anchor shows
- * that a later one, read from outage zeros, is too low.
- *
- * `clean` is sorted DESC and already monotonic.
- */
-function consistentAnchors(
-  clean: ChartDataPoint[],
-  anchors: ChartDataPoint[]
-): Map<number, ChartDataPoint> {
-  const kept = new Map<number, ChartDataPoint>();
-  const oldestFirst = [...anchors].sort((a, b) => a.date.getTime() - b.date.getTime());
-  let floor: BigNumber | null = null;
-  // The oldest sample not yet passed; samples are passed as the anchors move forward in time.
-  let k = clean.length - 1;
-
-  for (const anchor of oldestFirst) {
-    const at = anchor.date.getTime();
-    while (k >= 0 && clean[k].date.getTime() <= at) {
-      floor = floor === null ? new BigNumber(clean[k].value) : BigNumber.max(floor, clean[k].value);
-      k--;
-    }
-    const value = new BigNumber(anchor.value);
-    const aboveNext = k >= 0 && value.isGreaterThan(clean[k].value);
-    const belowFloor = floor !== null && value.isLessThan(floor);
-    if (!value.isFinite() || aboveNext || belowFloor) {
-      continue;
-    }
-    kept.set(at, anchor);
-    floor = value;
-  }
-
-  return kept;
-}
-
-// The highest total a kept anchor establishes at or before `atMs`, or null if none does.
-// Kept anchors rise with time, so this is the latest one at or before `atMs`.
-function knownFloorAt(kept: Map<number, ChartDataPoint>, atMs: number): BigNumber | null {
-  let floor: BigNumber | null = null;
-  for (const [time, anchor] of kept) {
-    if (time <= atMs) {
-      floor = floor === null ? new BigNumber(anchor.value) : BigNumber.max(floor, anchor.value);
-    }
-  }
-  return floor;
 }
 
 /**

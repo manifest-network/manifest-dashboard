@@ -1,6 +1,7 @@
 // Bucket size requested from the API for each visible interval. A day and a week must be a
 // whole number of buckets, so a trailing day or week on the burn-rate charts spans exactly
-// that long (see toBucketEndSamples in rateCalculation.ts). That is why a month uses 6 hours.
+// that long (see toCompletedBucketSamples in rateCalculation.ts). That is why a month uses
+// 6 hours.
 export const IntervalMap: Record<TimeSpan, TimeScale> = {
   "1 hour": "1 minute",
   "1 day": "1 minute",

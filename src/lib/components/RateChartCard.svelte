@@ -1,12 +1,13 @@
 <script lang="ts">
+  import type {ChartDataPoint} from "#lib/schemas/charts.ts";
   import {AreaChart, LinearGradient, Area, ChartClipPath, Tooltip} from "layerchart";
   import {formatLargeNumber, formatBaseDenom, formatChartDate} from "#lib/utils/format.ts";
   import {cubicInOut} from "svelte/easing";
   import {page} from "$app/state";
   import {goto} from "$app/navigation";
-  import {calculateRates, calculateAllTimeAverageRates, RATE_UNIT_LABELS, RATE_UNITS_BY_TIMESPAN, isValidRateUnit, isValidTimeSpan, type RateSource} from "#lib/utils/rateCalculation.ts";
+  import {calculateRates, calculateAllTimeAverageRates, RATE_UNIT_LABELS, RATE_UNITS_BY_TIMESPAN, isValidRateUnit, isValidTimeSpan} from "#lib/utils/rateCalculation.ts";
 
-  const {config, source, launchTime}: {config: RateChartConfig; source: RateSource; launchTime?: number} = $props();
+  const {config, data, launchTime}: {config: RateChartConfig; data: ChartDataPoint[]; launchTime?: number} = $props();
 
   function assertNever(x: never): never {
     throw new Error(`Unhandled rateMode: ${x}`);
@@ -44,9 +45,9 @@
     switch (config.rateMode) {
       case 'all_time':
         // launchTime is always provided for all_time charts via the loader; guard defensively.
-        return validLaunchTime === undefined ? [] : calculateAllTimeAverageRates(source.samples, rateUnit, validLaunchTime);
+        return validLaunchTime === undefined ? [] : calculateAllTimeAverageRates(data, rateUnit, validLaunchTime);
       case 'trailing':
-        return calculateRates(source.samples, rateUnit, source.anchors);
+        return calculateRates(data, rateUnit);
       default:
         return assertNever(config.rateMode);
     }
@@ -80,10 +81,14 @@
   // "month" is an average month (30.44 days), not a calendar month — disclose it in the
   // tooltip so the per-month unit isn't misread as calendar months (ENG-284 review).
   const unitNote = $derived(rateUnit === 'per_month' ? ' (≈30.44 days)' : '');
+  // The title shows the newest plotted point, which is as of the last completed bucket, or
+  // older if that point could not be computed. Say when, so it is not read as "right now".
+  const asOfLabel = $derived(rateData.length > 0 ? ` As of ${formatChartDate(rateData[0].date)}.` : '');
   const description = $derived(
-    config.rateMode === 'all_time'
+    (config.rateMode === 'all_time'
       ? `Total burned since mainnet launch (${launchDateLabel}) divided by elapsed time, per ${unitLabel}${unitNote}. Reacts slowly to recent bursts by design; a token launched after mainnet reads low until it catches up.`
-      : `Amount burned in the most recent ${unitLabel}${unitNote} (trailing-window change).`
+      : `Amount burned in the ${unitLabel}${unitNote} before the latest point (trailing-window change).`)
+    + asOfLabel
   );
 
   // Update URL when rate unit changes

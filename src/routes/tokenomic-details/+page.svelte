@@ -3,7 +3,8 @@
   import {useAutoRefresh} from "#lib/utils/useAutoRefresh.svelte.ts";
   import ChartCardAsync from "#lib/components/ChartCardAsync.svelte";
   import {configs, rateConfigs} from "./config";
-  import {toRateSource, type RateSource} from "#lib/utils/rateCalculation.ts";
+  import type {ChartDataPoint} from "#lib/schemas/charts.ts";
+  import {toCompletedBucketSamples} from "#lib/utils/rateCalculation.ts";
 
   let {data}: PageProps = $props();
 
@@ -20,23 +21,22 @@
     )
   );
 
-  // Each rate chart's source, built from the metric already loaded for its cumulative chart.
-  // A trailing chart also waits for its baselines. An all-time chart does not use them, so
-  // it is ready as soon as the metric is, and takes the newest bucket as observed up to the
-  // end of the requested range. Everything a source combines comes from the same load, so a
-  // refresh replaces it in one step.
-  const rateSources = $derived.by(() => {
+  // Each rate chart's samples, built from the metric already loaded for its cumulative chart
+  // (the trailing and all-time charts of one metric share them). The range end and bucket
+  // size come from the same load as the metric, so a refresh replaces them together.
+  const rateSamples = $derived.by(() => {
     const {asOfMs, bucketMs} = data.rateRange;
-    const sources: Record<string, Promise<ChartResult<RateSource>>> = {};
-    for (const config of rateConfigs) {
-      const metric = data.charts[config.sourceMetricId];
-      if (!metric) continue;
-      const baselines = config.rateMode === 'trailing' ? data.rateBaselines[config.sourceMetricId] : undefined;
-      sources[config.id] = Promise.all([metric, baselines]).then(([result, lookedUp]) =>
-        toRateSource(result, lookedUp?.anchors ?? [], bucketMs, lookedUp?.observedUntilMs ?? asOfMs)
+    const samples: Record<string, Promise<ChartResult<ChartDataPoint[]>>> = {};
+    for (const {sourceMetricId} of rateConfigs) {
+      const metric = data.charts[sourceMetricId];
+      if (!metric || bucketMs === null) continue;
+      samples[sourceMetricId] ??= metric.then((result) =>
+        result.data === null
+          ? result
+          : {data: toCompletedBucketSamples(result.data, bucketMs, asOfMs), error: null}
       );
     }
-    return sources;
+    return samples;
   });
 
   useAutoRefresh({key: 'data:tokenomic-details'});
@@ -49,7 +49,7 @@
       <!-- Insert rate charts configured to appear after this chart -->
       {#if rateChartsByInsertAfter[config.id]}
         {#each rateChartsByInsertAfter[config.id] as rateConfig (rateConfig.id)}
-          <ChartCardAsync config={rateConfig} promise={rateSources[rateConfig.id]} launchTime={data.launchTime} />
+          <ChartCardAsync config={rateConfig} promise={rateSamples[rateConfig.sourceMetricId] ?? data.charts[rateConfig.sourceMetricId]} launchTime={data.launchTime} />
         {/each}
       {/if}
     {/each}
