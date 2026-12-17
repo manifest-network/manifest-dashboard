@@ -39,6 +39,8 @@ wait_for_dashboard() {
 }
 
 wait_for_dashboard
+docker exec -i "$container_id" bun - < "$(dirname "$0")/check-csp.mjs"
 docker restart --time 10 "$container_id" >/dev/null
 wait_for_dashboard
+docker exec -i "$container_id" bun - < "$(dirname "$0")/check-csp.mjs"
 echo 'Dashboard startup and restart passed with networking disabled.'
