@@ -5,7 +5,8 @@ const origin = 'http://127.0.0.1:3000';
 function checkPolicy(policy) {
   const directives = new Map();
   for (const part of policy.split(';')) {
-    const [name, ...sources] = part.trim().split(/\s+/);
+    const [directive, ...sources] = part.trim().split(/\s+/);
+    const name = directive.toLowerCase();
     if (!name) continue;
     assert.ok(!directives.has(name), 'Duplicate CSP directive: ' + name);
     directives.set(name, sources.sort());
@@ -26,6 +27,8 @@ function checkPolicy(policy) {
     'font-src': ["'self'", 'data:'],
     'connect-src': ["'self'"],
   };
+  // A more specific directive such as script-src-elem can override script-src.
+  assert.deepEqual([...directives.keys()].sort(), Object.keys(expected).sort(), 'Unexpected CSP directives');
   for (const [name, sources] of Object.entries(expected)) {
     assert.deepEqual(directives.get(name), sources.sort(), 'Unexpected CSP sources for ' + name);
   }
