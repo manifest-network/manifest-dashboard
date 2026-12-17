@@ -39,6 +39,10 @@ jobs:
           echo "NETWORK=${{ vars.NETWORK }}" >> .env
           echo "LAUNCH_DATE=${{ secrets.LAUNCH_DATE }}" >> .env
 
+      - name: Run unit tests
+        if: matrix.environment == 'dev'
+        run: bun run test
+
       - name: Build application
         run: bun run build
 

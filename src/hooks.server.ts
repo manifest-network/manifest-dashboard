@@ -11,7 +11,8 @@ export const handle: Handle = async ({event, resolve}) => {
 
   // Cache-Control headers
   const {pathname} = event.url;
-  if (response.headers.get('content-type')?.startsWith('text/html')) {
+  const mediaType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  if (mediaType === 'text/html') {
     // Each HTML response carries a fresh CSP nonce, including rendered errors.
     response.headers.set('Cache-Control', 'no-store');
   } else if (pathname.startsWith('/_app/')) {
