@@ -9,9 +9,13 @@ export const handle: Handle = async ({event, resolve}) => {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
-  // Cache-Control headers for static assets
+  // Cache-Control headers
   const {pathname} = event.url;
-  if (pathname.startsWith('/_app/')) {
+  const mediaType = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  if (mediaType === 'text/html') {
+    // Each HTML response carries a fresh CSP nonce, including rendered errors.
+    response.headers.set('Cache-Control', 'no-store');
+  } else if (pathname.startsWith('/_app/')) {
     // SvelteKit hashed assets - safe to cache immutably for 1 year
     response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   } else if (pathname.match(/\.(js|css|woff2?|png|jpg|jpeg|svg|ico|webp)$/)) {

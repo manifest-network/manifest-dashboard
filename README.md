@@ -138,6 +138,18 @@ ORIGIN=http://localhost:3001 node build
 
 You can find more information in the [Svelte Node servers](https://svelte.dev/docs/kit/adapter-node) documentation.
 
+### Content Security Policy
+
+SvelteKit generates a fresh nonce for each HTML response and includes it in
+the enforced Content Security Policy, the startup script and the streamed
+data scripts. Inline styles remain enabled for the layout and charts.
+
+Configure reverse proxies to preserve the application's policy and honor
+`Cache-Control: no-store` on HTML. Remove any static report-only script
+policy when switching to this build. A static policy cannot match the
+per-response nonce and will flag legitimate scripts. Hashed assets can
+still be cached.
+
 ## Docker
 
 A multi-stage Dockerfile is provided for containerized deployments.
