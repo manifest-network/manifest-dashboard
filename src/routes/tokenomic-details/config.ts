@@ -4,7 +4,7 @@ import {BigNumber} from "#lib/utils/bignumber.ts";
 export const configs: ChartConfig[] = [
   {
     id: 'fdv',
-    title: (latest) => `Estimated FDV.: $${latest ? formatBaseDenom(latest.value, 8) : "N/A"}`,
+    title: (latest) => `Estimated FDV: ${latest?.value == null ? "N/A" : "$" + formatBaseDenom(latest.value, 8)}`,
     yAxisTitle: 'Estimated FDV.',
     category: 'tokenomic',
     type: "supply",
@@ -13,7 +13,7 @@ export const configs: ChartConfig[] = [
   },
   {
     id: 'market_cap',
-    title: (latest) => `Estimated Market Cap.: $${latest ? formatBaseDenom(latest.value, 8) : "N/A"}`,
+    title: (latest) => `Estimated Market Cap: ${latest?.value == null ? "N/A" : "$" + formatBaseDenom(latest.value, 8)}`,
     yAxisTitle: 'Estimated Market Cap.',
     category: 'tokenomic',
     type: "supply",

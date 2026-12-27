@@ -38,7 +38,8 @@ export function formatCurrency(value: string, currencySymbol: string = '$', deci
   return `${currencySymbol}${bigNum}`;
 }
 
-export function formatBaseDenom(val: string, decimalPlaces: number = 1): string {
+export function formatBaseDenom(val: string | null, decimalPlaces: number = 1): string {
+  if (val === null) return "N/A";
   const bigNum = BigNumber(val);
 
   // Divide by 1e6 to convert to base denomination

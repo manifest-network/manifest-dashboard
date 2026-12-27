@@ -10,11 +10,11 @@
     totalPwrMinted: string;
     totalPwrBurned: string;
     pwrMfx: string;
-    marketCap: string;
+    marketCap: string | null;
     circulatingSupply: string;
     lockedTokens: string;
     lockedFees: string;
-    fdv: string;
+    fdv: string | null;
   }
 
   const {data}: {data: TokenomicsData} = $props();

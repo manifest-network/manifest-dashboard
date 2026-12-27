@@ -43,6 +43,14 @@ The dashboard acts as an intermediary between users and the Metrics API Server:
 
 All `/rpc/*` requests from the dashboard are proxied to the Metrics API Server. This server-side proxy keeps the API server address internal and not exposed to clients.
 
+### Missing valuation data
+
+FDV and market cap can have a timestamp with a JSON `null` value when
+a required input is unavailable. Keep that timestamp to break the line
+and area on the chart. The latest value displays as `N/A` when missing.
+A reported zero is still a measurement. Deploy this dashboard before
+enabling nullable valuations in the metrics API.
+
 ## Getting Started
 
 Clone this repository and install dependencies:
