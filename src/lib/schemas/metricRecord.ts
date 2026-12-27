@@ -7,6 +7,8 @@ import {METRIC_OFFSETS} from "#lib/config/offsets.ts";
 import {METRIC_MODIFIERS} from "#lib/config/modifiers.ts";
 import {getLaunchTime} from "#lib/server/launchTime.ts";
 
+export const ValuationKeySchema = z.enum(["fdv", "market_cap"]);
+
 // A metric record as returned by the API when querying all metrics
 export const AllMetricRecordSchema = z.object({
   table_name: z.string(),
@@ -33,13 +35,7 @@ function buildSingleValueSchema(metricKey: string) {
 export const makeSingleMetricValueSchema = memoize(buildSingleValueSchema);
 
 function buildSchemaForMetric(metricKey: string) {
-   return z.preprocess((raw) => {
-    const parsed = MetricRecordSchema.safeParse(raw);
-    if (!parsed.success) {
-      throw new Error(`Invalid metric record for key "${metricKey}": ${parsed.error.message}`);
-    }
-
-    const { timestamp, value } = parsed.data;
+  return MetricRecordSchema.transform(({timestamp, value}) => {
     const ts = new Date(timestamp).getTime();
 
     const isMainnet = NETWORK === "mainnet";
@@ -72,11 +68,8 @@ function buildSchemaForMetric(metricKey: string) {
       baseValueBN = modifier(baseValueBN);
     }
 
-    const adjusted = baseValueBN.toString();
-
-    return { timestamp, value: adjusted };
-  }, MetricRecordSchema);
-
+    return {timestamp, value: baseValueBN.toFixed()};
+  });
 }
 
 // All metric preprocessing happens here. Includes adjustments for

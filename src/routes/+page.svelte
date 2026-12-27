@@ -83,11 +83,11 @@
             pwrMfx: metrics.talib_mfx_power_conversion
               ? BigNumber(metrics.talib_mfx_power_conversion).div(10).toFixed()
               : "N/A",
-            marketCap: tokenMetrics.market_cap ?? "N/A",
+            marketCap: tokenMetrics.market_cap ?? null,
             circulatingSupply: tokenMetrics.circulating_supply ?? "N/A",
             lockedTokens: chainMetrics.locked_tokens ?? "N/A",
             lockedFees: chainMetrics.locked_fees ?? "N/A",
-            fdv: tokenMetrics.fdv ?? "N/A",
+            fdv: tokenMetrics.fdv ?? null,
           }} />
         {/if}
       </div>

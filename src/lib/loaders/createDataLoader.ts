@@ -1,6 +1,6 @@
 import {error, type RequestEvent} from "@sveltejs/kit";
 import {extractAndPrepareTimeParams} from "#lib/loaders/aggregateUtils.ts";
-import {type ChartDataPoint, ChartDataPointArraySchema} from "#lib/schemas/charts.ts";
+import {ChartDataPointArraySchema} from "#lib/schemas/charts.ts";
 import {type z} from "zod/v4";
 import {formatId} from "#lib/utils/format.ts";
 
@@ -28,7 +28,7 @@ export function createDataLoader(
       const raw = await res.json();
       const parsed = ChartDataPointArraySchema(id).safeParse(raw);
       if (!parsed.success) throw new Error(`Invalid response format: ${parsed.error.message}`);
-      return {data: parsed.data as ChartDataPoint[]};
+      return {data: parsed.data};
     } catch (e) {
       if (import.meta.env.DEV) {
         console.error(`Error fetching ${id}:`, e);

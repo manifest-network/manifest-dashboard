@@ -1,5 +1,5 @@
 import {BigNumber} from "#lib/utils/bignumber.ts";
-import type {ChartDataPoint} from "#lib/schemas/charts.ts";
+import type {ChartDataPoint, MeasuredDataPoint} from "#lib/schemas/charts.ts";
 
 // Average number of days in a month (365.25 days per year / 12 months).
 // Kept as a literal (30.44) to preserve existing behavior.
@@ -94,18 +94,20 @@ export function toCompletedBucketSamples(
  * between higher values) or is non-finite is removed. Legitimate leading zeros are
  * preserved because they never fall below the running max.
  */
-export function dropNonMonotonicSamples(data: ChartDataPoint[]): ChartDataPoint[] {
+export function dropNonMonotonicSamples(data: ChartDataPoint[]): MeasuredDataPoint[] {
   if (!data || data.length === 0) {
     return [];
   }
-  const keptOldestFirst: ChartDataPoint[] = [];
+  const keptOldestFirst: MeasuredDataPoint[] = [];
   let runningMax: BigNumber | null = null;
   for (let i = data.length - 1; i >= 0; i--) {
-    const v = new BigNumber(data[i].value);
+    const point = data[i];
+    if (point.value === null) continue;
+    const v = new BigNumber(point.value);
     if (!v.isFinite()) continue;
     if (runningMax !== null && v.isLessThan(runningMax)) continue;
     runningMax = v;
-    keptOldestFirst.push(data[i]);
+    keptOldestFirst.push(point);
   }
   return keptOldestFirst.reverse();
 }
